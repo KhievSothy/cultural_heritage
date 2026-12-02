@@ -41,8 +41,10 @@
           <input
             v-model.trim="searchFilters.keyword"
             type="search"
+            name="historical-site-keyword"
             class="form-control form-control-sm"
             placeholder="លេខចុះបញ្ជី, ឈ្មោះ, IK Number, ទីតាំង..."
+            autocomplete="off"
           />
         </div>
 
@@ -101,11 +103,23 @@
         </div>
 
         <div class="col-12 col-md-6 col-lg-4">
-          <label class="form-label small mb-1">ស្ថានភាព</label>
+          <label class="form-label small mb-1">ស្ថានភាពដំណើរការ</label>
           <select v-model="searchFilters.status" class="form-select form-select-sm">
             <option value="">ទាំងអស់</option>
             <option value="enabled">បើកដំណើរការ</option>
             <option value="disabled">បិទដំណើរការ</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">ស្ថានភាពត្រួតពិនិត្យ / Workflow Status</label>
+          <select v-model="searchFilters.workflowStatus" class="form-select form-select-sm">
+            <option value="">គ្រប់ស្ថានភាព</option>
+            <option value="not_set">មិនទាន់កំណត់</option>
+            <option value="submitted">បានដាក់ស្នើ</option>
+            <option value="reviewed">បានពិនិត្យ</option>
+            <option value="approved">បានអនុម័ត</option>
+            <option value="returned">ត្រឡប់ឱ្យកែសម្រួល</option>
           </select>
         </div>
 
@@ -142,6 +156,7 @@
         <th scope="col">ប្រភេទស្ថានីយ</th>
         <th scope="col">ខេត្ត/រាជធានី</th>
         <th scope="col">កាលបរិច្ឆេទចុះបញ្ជី</th>
+        <th scope="col">ស្ថានភាពត្រួតពិនិត្យ</th>
         <th class="text-center" scope="col">បើកដំណើរការ</th>
         <th scope="col">Action</th>
       </tr>
@@ -163,6 +178,13 @@
         <td>{{ item.province_kh || "-" }}</td>
 
         <td class="text-nowrap">{{ formatRegisteredDate(item.registered_date) }}</td>
+
+        <td>
+          <span class="badge workflow-status-badge" :class="workflowStatusClass(item)">
+            <i :class="workflowStatusIcon(item)" class="me-1"></i>
+            {{ workflowStatusLabel(item) }}
+          </span>
+        </td>
 
         <td class="text-center">
           <span
@@ -200,7 +222,7 @@
         </td>
       </tr>
       <tr v-if="filteredHistoricalSites.length === 0">
-        <td colspan="8" class="text-center text-muted py-4">
+        <td colspan="9" class="text-center text-muted py-4">
           មិនមានទិន្នន័យត្រូវនឹងលក្ខខណ្ឌស្វែងរកទេ។
         </td>
       </tr>
@@ -244,6 +266,40 @@
         <!-- BODY -->
         <div class="modal-body">
 
+          <!-- WORKFLOW STATUS PREVIEW: display only until backend workflow is implemented -->
+          <section class="workflow-detail-panel mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h6 class="mb-1 fw-bold">ដំណើរការត្រួតពិនិត្យ និងអនុម័ត</h6>
+                <small class="text-muted">Submission and approval workflow</small>
+              </div>
+              <span class="badge workflow-status-badge" :class="workflowStatusClass(currentWorkflowItem)">
+                {{ workflowStatusLabel(currentWorkflowItem) }}
+              </span>
+            </div>
+
+            <div class="workflow-steps">
+              <div class="workflow-step" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'submitted') }">
+                <span class="workflow-step-dot"><i class="fa-solid fa-paper-plane"></i></span>
+                <span class="workflow-step-label">Submitted</span>
+              </div>
+              <div class="workflow-step-line" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'reviewed') }"></div>
+              <div class="workflow-step" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'reviewed') }">
+                <span class="workflow-step-dot"><i class="fa-solid fa-clipboard-check"></i></span>
+                <span class="workflow-step-label">Reviewed</span>
+              </div>
+              <div class="workflow-step-line" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'approved') }"></div>
+              <div class="workflow-step" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'approved') }">
+                <span class="workflow-step-dot"><i class="fa-solid fa-circle-check"></i></span>
+                <span class="workflow-step-label">Approved</span>
+              </div>
+            </div>
+
+            <div class="workflow-detail-hint">
+              <i class="fa-solid fa-circle-info me-1"></i>
+              Workflow actions and approval locking will be connected in the next implementation phase.
+            </div>
+          </section>
 
           <!-- =========================
                BASIC INFORMATION
@@ -960,7 +1016,7 @@ export default {
       // =========================
 
       historical_site_data: [],
-      showAdvancedSearch: true,
+      showAdvancedSearch: false,
       searchFilters: {
         keyword: "",
         province: "",
@@ -969,6 +1025,7 @@ export default {
         period: "",
         style: "",
         status: "",
+        workflowStatus: "",
       },
       reference_categories: [],
       reference_types: [],
@@ -1079,6 +1136,10 @@ export default {
       return this.images.filter(item => item && item.preview);
     },
 
+    currentWorkflowItem() {
+      return this.historical_site_data.find(item => item._id === this.historicalSiteId) || null;
+    },
+
     availableProvinces() {
       const provinces = this.historical_site_data
         .map(item => (item.province_kh || "").trim())
@@ -1133,6 +1194,10 @@ export default {
           (filters.status === "enabled" && item.is_enable === true) ||
           (filters.status === "disabled" && item.is_enable === false);
 
+        const matchesWorkflowStatus =
+          !filters.workflowStatus ||
+          this.getWorkflowStatus(item) === filters.workflowStatus;
+
         return (
           matchesKeyword &&
           matchesProvince &&
@@ -1140,13 +1205,78 @@ export default {
           matchesType &&
           matchesPeriod &&
           matchesStyle &&
-          matchesStatus
+          matchesStatus &&
+          matchesWorkflowStatus
         );
       });
     },
   },
 
   methods: {
+    // Read-only UI mapping. Supports future backend field names without
+    // changing or writing any workflow data at this stage.
+    getWorkflowStatus(item) {
+      if (!item) return "not_set";
+
+      const rawStatus = (
+        item.workflow_status ||
+        item.workflowStatus ||
+        item.review_status ||
+        item.approval_status ||
+        ""
+      ).toString().trim().toLowerCase();
+
+      const normalized = rawStatus.replace(/[\s-]+/g, "_");
+
+      if (["submitted", "submit", "pending_review"].includes(normalized)) return "submitted";
+      if (["reviewed", "review", "pending_approval"].includes(normalized)) return "reviewed";
+      if (["approved", "approve", "finalized"].includes(normalized)) return "approved";
+      if (["returned", "returned_for_correction", "needs_correction", "rejected"].includes(normalized)) return "returned";
+
+      return "not_set";
+    },
+
+    workflowStatusLabel(item) {
+      const labels = {
+        not_set: "មិនទាន់កំណត់",
+        submitted: "បានដាក់ស្នើ",
+        reviewed: "បានពិនិត្យ",
+        approved: "បានអនុម័ត",
+        returned: "ត្រឡប់ឱ្យកែសម្រួល",
+      };
+      return labels[this.getWorkflowStatus(item)] || labels.not_set;
+    },
+
+    workflowStatusClass(item) {
+      const classes = {
+        not_set: "workflow-not-set",
+        submitted: "workflow-submitted",
+        reviewed: "workflow-reviewed",
+        approved: "workflow-approved",
+        returned: "workflow-returned",
+      };
+      return classes[this.getWorkflowStatus(item)] || classes.not_set;
+    },
+
+    workflowStatusIcon(item) {
+      const icons = {
+        not_set: "fa-solid fa-minus-circle",
+        submitted: "fa-solid fa-paper-plane",
+        reviewed: "fa-solid fa-clipboard-check",
+        approved: "fa-solid fa-circle-check",
+        returned: "fa-solid fa-rotate-left",
+      };
+      return icons[this.getWorkflowStatus(item)] || icons.not_set;
+    },
+
+    workflowStepReached(item, targetStep) {
+      const order = ["submitted", "reviewed", "approved"];
+      const current = this.getWorkflowStatus(item);
+      if (current === "returned") return targetStep === "submitted";
+      const currentIndex = order.indexOf(current);
+      return currentIndex >= order.indexOf(targetStep);
+    },
+
     clearSearchFilters() {
       this.searchFilters = {
         keyword: "",
@@ -1156,6 +1286,7 @@ export default {
         period: "",
         style: "",
         status: "",
+        workflowStatus: "",
       };
     },
 
@@ -2527,4 +2658,106 @@ export default {
   .hs-search-card .card-header strong { font-size: .86rem; }
   .hs-search-card .card-header small { display: block; margin: 3px 0 0 !important; }
 }
+
+/* Review workflow UI preview */
+.workflow-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.workflow-not-set {
+  color: #64748b;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+.workflow-submitted {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.workflow-reviewed {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.workflow-approved {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.workflow-returned {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.workflow-detail-panel {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.workflow-steps {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 4px 12px;
+}
+.workflow-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 76px;
+  color: #94a3b8;
+}
+.workflow-step-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 13px;
+}
+.workflow-step.is-complete { color: #166534; }
+.workflow-step.is-complete .workflow-step-dot {
+  color: #fff;
+  border-color: #16a34a;
+  background: #16a34a;
+}
+.workflow-step-label {
+  font-size: .72rem;
+  font-weight: 600;
+  text-align: center;
+}
+.workflow-step-line {
+  height: 2px;
+  flex: 1 1 auto;
+  min-width: 20px;
+  margin: 0 4px 22px;
+  background: #cbd5e1;
+}
+.workflow-step-line.is-complete { background: #16a34a; }
+.workflow-detail-hint {
+  padding-top: 9px;
+  border-top: 1px solid #e9eef4;
+  color: #64748b;
+  font-size: .74rem;
+}
+@media (max-width: 480px) {
+  .workflow-detail-panel { padding: 11px; }
+  .workflow-step { min-width: 62px; }
+  .workflow-step-label { font-size: .65rem; }
+  .workflow-step-line { min-width: 10px; margin-left: 1px; margin-right: 1px; }
+}
+
 </style>
