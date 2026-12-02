@@ -101,11 +101,23 @@
         </div>
 
         <div class="col-12 col-md-6 col-lg-4">
-          <label class="form-label small mb-1">ស្ថានភាព</label>
+          <label class="form-label small mb-1">ស្ថានភាពដំណើរការ</label>
           <select v-model="searchFilters.status" class="form-select form-select-sm">
             <option value="">ទាំងអស់</option>
             <option value="enabled">បើកដំណើរការ</option>
             <option value="disabled">បិទដំណើរការ</option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">ស្ថានភាពត្រួតពិនិត្យ / Workflow Status</label>
+          <select v-model="searchFilters.workflowStatus" class="form-select form-select-sm">
+            <option value="">គ្រប់ស្ថានភាព</option>
+            <option value="not_set">មិនទាន់កំណត់</option>
+            <option value="submitted">បានដាក់ស្នើ</option>
+            <option value="reviewed">បានពិនិត្យ</option>
+            <option value="approved">បានអនុម័ត</option>
+            <option value="returned">ត្រឡប់ឱ្យកែសម្រួល</option>
           </select>
         </div>
 
@@ -142,6 +154,7 @@
         <th scope="col">ប្រភេទស្ថានីយ</th>
         <th scope="col">ខេត្ត/រាជធានី</th>
         <th scope="col">កាលបរិច្ឆេទចុះបញ្ជី</th>
+        <th scope="col">ស្ថានភាពត្រួតពិនិត្យ</th>
         <th class="text-center" scope="col">បើកដំណើរការ</th>
         <th scope="col">Action</th>
       </tr>
@@ -163,6 +176,13 @@
         <td>{{ item.province_kh || "-" }}</td>
 
         <td class="text-nowrap">{{ formatRegisteredDate(item.registered_date) }}</td>
+
+        <td>
+          <span class="badge workflow-status-badge" :class="workflowStatusClass(item)">
+            <i :class="workflowStatusIcon(item)" class="me-1"></i>
+            {{ workflowStatusLabel(item) }}
+          </span>
+        </td>
 
         <td class="text-center">
           <span
@@ -200,7 +220,7 @@
         </td>
       </tr>
       <tr v-if="filteredHistoricalSites.length === 0">
-        <td colspan="8" class="text-center text-muted py-4">
+        <td colspan="9" class="text-center text-muted py-4">
           មិនមានទិន្នន័យត្រូវនឹងលក្ខខណ្ឌស្វែងរកទេ។
         </td>
       </tr>
@@ -244,6 +264,40 @@
         <!-- BODY -->
         <div class="modal-body">
 
+          <!-- WORKFLOW STATUS PREVIEW: display only until backend workflow is implemented -->
+          <section class="workflow-detail-panel mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h6 class="mb-1 fw-bold">ដំណើរការត្រួតពិនិត្យ និងអនុម័ត</h6>
+                <small class="text-muted">Submission and approval workflow</small>
+              </div>
+              <span class="badge workflow-status-badge" :class="workflowStatusClass(currentWorkflowItem)">
+                {{ workflowStatusLabel(currentWorkflowItem) }}
+              </span>
+            </div>
+
+            <div class="workflow-steps">
+              <div class="workflow-step" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'submitted') }">
+                <span class="workflow-step-dot"><i class="fa-solid fa-paper-plane"></i></span>
+                <span class="workflow-step-label">Submitted</span>
+              </div>
+              <div class="workflow-step-line" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'reviewed') }"></div>
+              <div class="workflow-step" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'reviewed') }">
+                <span class="workflow-step-dot"><i class="fa-solid fa-clipboard-check"></i></span>
+                <span class="workflow-step-label">Reviewed</span>
+              </div>
+              <div class="workflow-step-line" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'approved') }"></div>
+              <div class="workflow-step" :class="{ 'is-complete': workflowStepReached(currentWorkflowItem, 'approved') }">
+                <span class="workflow-step-dot"><i class="fa-solid fa-circle-check"></i></span>
+                <span class="workflow-step-label">Approved</span>
+              </div>
+            </div>
+
+            <div class="workflow-detail-hint">
+              <i class="fa-solid fa-circle-info me-1"></i>
+              Workflow actions and approval locking will be connected in the next implementation phase.
+            </div>
+          </section>
 
           <!-- =========================
                BASIC INFORMATION
@@ -441,39 +495,60 @@
             
             <!-- District -->
             <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ស្រុក/ខណ្ឌ
-              </label>
-
-              <input
-                type="text"
-                v-model="district_kh"
-                class="form-control"
-              />
+              <label class="form-label">ស្រុក/ខណ្ឌ</label>
+              <select
+                v-model="districtCode"
+                @change="onDistrictChange"
+                class="form-select"
+                :disabled="!province || loadingDistricts"
+              >
+                <option value="">{{ loadingDistricts ? "កំពុងផ្ទុក..." : "ជ្រើសរើសស្រុក/ខណ្ឌ" }}</option>
+                <option
+                  v-if="districtCode === '__legacy__'"
+                  value="__legacy__"
+                >{{ district_kh }} (ទិន្នន័យចាស់)</option>
+                <option v-for="item in districtOptions" :key="item.code" :value="item.code">
+                  {{ item.name_kh }}{{ item.name_en ? ` (${item.name_en})` : "" }}
+                </option>
+              </select>
             </div>
+
             <!-- Commune -->
             <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ឃុំ/សង្កាត់
-              </label>
-
-              <input
-                type="text"
-                v-model="commune_kh"
-                class="form-control"
-              />
+              <label class="form-label">ឃុំ/សង្កាត់</label>
+              <select
+                v-model="communeCode"
+                @change="onCommuneChange"
+                class="form-select"
+                :disabled="!districtCode || districtCode === '__legacy__' || loadingCommunes"
+              >
+                <option value="">{{ loadingCommunes ? "កំពុងផ្ទុក..." : "ជ្រើសរើសឃុំ/សង្កាត់" }}</option>
+                <option v-if="communeCode === '__legacy__'" value="__legacy__">
+                  {{ commune_kh }} (ទិន្នន័យចាស់)
+                </option>
+                <option v-for="item in communeOptions" :key="item.code" :value="item.code">
+                  {{ item.name_kh }}{{ item.name_en ? ` (${item.name_en})` : "" }}
+                </option>
+              </select>
             </div>
+
             <!-- Village -->
             <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ភូមិ
-              </label>
-
-              <input
-                type="text"
-                v-model="village_kh"
-                class="form-control"
-              />
+              <label class="form-label">ភូមិ</label>
+              <select
+                v-model="villageCode"
+                @change="onVillageChange"
+                class="form-select"
+                :disabled="!communeCode || communeCode === '__legacy__' || loadingVillages"
+              >
+                <option value="">{{ loadingVillages ? "កំពុងផ្ទុក..." : "ជ្រើសរើសភូមិ" }}</option>
+                <option v-if="villageCode === '__legacy__'" value="__legacy__">
+                  {{ village_kh }} (ទិន្នន័យចាស់)
+                </option>
+                <option v-for="item in villageOptions" :key="item.code" :value="item.code">
+                  {{ item.name_kh }}{{ item.name_en ? ` (${item.name_en})` : "" }}
+                </option>
+              </select>
             </div>
 
           </div>
@@ -490,7 +565,51 @@
             </div>
             <div class="col-md-6 mb-3">
               <label class="form-label">Site Medium / វត្ថុធាតុ</label>
-              <input type="text" v-model="site_medium" class="form-control" />
+              <div class="position-relative w-100">
+                <button
+                  type="button"
+                  class="form-select text-start"
+                  :aria-expanded="showSiteMediumDropdown ? 'true' : 'false'"
+                  @click.stop="showSiteMediumDropdown = !showSiteMediumDropdown"
+                >
+                  <span v-if="site_medium.length">
+                    {{ site_medium.join(", ") }}
+                  </span>
+                  <span v-else class="text-muted">
+                    Select materials / ជ្រើសរើសវត្ថុធាតុ
+                  </span>
+                </button>
+                <div
+                  v-if="showSiteMediumDropdown"
+                  class="border rounded bg-white shadow-sm p-2 mt-1 w-100"
+                  style="position: absolute; top: 100%; left: 0; z-index: 1055; max-height: 260px; overflow-y: auto;"
+                  @click.stop
+                >
+                  <label
+                    v-for="option in siteMediumOptionsForDisplay"
+                    :key="option.value"
+                    class="form-check py-1 mb-1"
+                  >
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      :value="option.value"
+                      v-model="site_medium"
+                    />
+                    <span class="form-check-label">{{ option.label }}</span>
+                  </label>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary w-100 mt-2"
+                    @click="showSiteMediumDropdown = false"
+                  >
+                    Done / រួចរាល់
+                  </button>
+                </div>
+              </div>
+              <small class="form-text text-muted">
+                Select all applicable materials / ជ្រើសរើសវត្ថុធាតុទាំងអស់ដែលពាក់ព័ន្ធ
+              </small>
             </div>
             <div class="col-md-6 mb-3">
               <label class="form-label">Religion Description</label>
@@ -775,7 +894,7 @@
                 v-if="item.preview"
                 type="button"
                 class="site-image-open p-0 border-0 bg-transparent w-100 mb-2"
-                @click="openImageViewer(item.preview)"
+                @click="openImageViewer(item.preview, index)"
                 title="View full-size photo"
                 aria-label="View full-size photo"
               >
@@ -827,7 +946,10 @@
     class="site-image-viewer"
     @click.self="closeImageViewer"
     @keydown.esc="closeImageViewer"
+    @keydown.left.prevent="showPreviousImage"
+    @keydown.right.prevent="showNextImage"
     tabindex="0"
+    ref="imageViewer"
   >
     <button
       type="button"
@@ -838,7 +960,34 @@
     >
       &times;
     </button>
+
+    <button
+      type="button"
+      class="site-image-viewer-nav site-image-viewer-prev"
+      @click.stop="showPreviousImage"
+      :disabled="availableViewerImages.length < 2"
+      aria-label="Previous photo"
+      title="Previous photo (Left arrow)"
+    >
+      &#10094;
+    </button>
+
     <img :src="imageViewerSrc" class="site-image-viewer-img" alt="Full-size site photo" />
+
+    <button
+      type="button"
+      class="site-image-viewer-nav site-image-viewer-next"
+      @click.stop="showNextImage"
+      :disabled="availableViewerImages.length < 2"
+      aria-label="Next photo"
+      title="Next photo (Right arrow)"
+    >
+      &#10095;
+    </button>
+
+    <div class="site-image-viewer-counter">
+      {{ availableViewerImages.length ? imageViewerIndex + 1 : 0 }} / {{ availableViewerImages.length }}
+    </div>
   </div>
   </div>
 </template>
@@ -874,12 +1023,33 @@ export default {
         period: "",
         style: "",
         status: "",
+        workflowStatus: "",
       },
       reference_categories: [],
       reference_types: [],
       reference_periods: [],
       reference_styles: [],
       provinceOptions: [],
+      districtOptions: [],
+      communeOptions: [],
+      villageOptions: [],
+      districtCode: "",
+      communeCode: "",
+      villageCode: "",
+      loadingDistricts: false,
+      loadingCommunes: false,
+      loadingVillages: false,
+      siteMediumOptions: [
+        { value: "Sandstone", label: "Sandstone / ថ្មភក់" },
+        { value: "Laterite", label: "Laterite / ថ្មបាយក្រៀម" },
+        { value: "Brick", label: "Brick / ឥដ្ឋ" },
+        { value: "Wood", label: "Wood / ឈើ" },
+        { value: "Metal", label: "Metal / លោហៈ" },
+        { value: "Ceramic", label: "Ceramic / សេរ៉ាមិច" },
+        { value: "Mixed Materials", label: "Mixed Materials / វត្ថុធាតុចម្រុះ" },
+        { value: "Other", label: "Other / ផ្សេងៗ" },
+        { value: "Unknown", label: "Unknown / មិនស្គាល់" },
+      ],
 
       current_lang: this.$i18n.locale,
 
@@ -901,7 +1071,8 @@ export default {
       Site_Remark: "",
       Religion: "",
       Religion_Description: "",
-      site_medium: "",
+      site_medium: [],
+      showSiteMediumDropdown: false,
       site_medium_Description: "",
       Artifact_Description: "",
       Period_Style_Description: "",
@@ -946,10 +1117,27 @@ export default {
         },
       ],
       imageViewerSrc: null,
+      imageViewerIndex: -1,
     };
   },
 
   computed: {
+    siteMediumOptionsForDisplay() {
+      const knownValues = this.siteMediumOptions.map(option => option.value);
+      const legacyValues = this.site_medium
+        .filter(value => !knownValues.includes(value))
+        .map(value => ({ value, label: value }));
+      return [...this.siteMediumOptions, ...legacyValues];
+    },
+
+    availableViewerImages() {
+      return this.images.filter(item => item && item.preview);
+    },
+
+    currentWorkflowItem() {
+      return this.historical_site_data.find(item => item._id === this.historicalSiteId) || null;
+    },
+
     availableProvinces() {
       const provinces = this.historical_site_data
         .map(item => (item.province_kh || "").trim())
@@ -1004,6 +1192,10 @@ export default {
           (filters.status === "enabled" && item.is_enable === true) ||
           (filters.status === "disabled" && item.is_enable === false);
 
+        const matchesWorkflowStatus =
+          !filters.workflowStatus ||
+          this.getWorkflowStatus(item) === filters.workflowStatus;
+
         return (
           matchesKeyword &&
           matchesProvince &&
@@ -1011,13 +1203,78 @@ export default {
           matchesType &&
           matchesPeriod &&
           matchesStyle &&
-          matchesStatus
+          matchesStatus &&
+          matchesWorkflowStatus
         );
       });
     },
   },
 
   methods: {
+    // Read-only UI mapping. Supports future backend field names without
+    // changing or writing any workflow data at this stage.
+    getWorkflowStatus(item) {
+      if (!item) return "not_set";
+
+      const rawStatus = (
+        item.workflow_status ||
+        item.workflowStatus ||
+        item.review_status ||
+        item.approval_status ||
+        ""
+      ).toString().trim().toLowerCase();
+
+      const normalized = rawStatus.replace(/[\s-]+/g, "_");
+
+      if (["submitted", "submit", "pending_review"].includes(normalized)) return "submitted";
+      if (["reviewed", "review", "pending_approval"].includes(normalized)) return "reviewed";
+      if (["approved", "approve", "finalized"].includes(normalized)) return "approved";
+      if (["returned", "returned_for_correction", "needs_correction", "rejected"].includes(normalized)) return "returned";
+
+      return "not_set";
+    },
+
+    workflowStatusLabel(item) {
+      const labels = {
+        not_set: "មិនទាន់កំណត់",
+        submitted: "បានដាក់ស្នើ",
+        reviewed: "បានពិនិត្យ",
+        approved: "បានអនុម័ត",
+        returned: "ត្រឡប់ឱ្យកែសម្រួល",
+      };
+      return labels[this.getWorkflowStatus(item)] || labels.not_set;
+    },
+
+    workflowStatusClass(item) {
+      const classes = {
+        not_set: "workflow-not-set",
+        submitted: "workflow-submitted",
+        reviewed: "workflow-reviewed",
+        approved: "workflow-approved",
+        returned: "workflow-returned",
+      };
+      return classes[this.getWorkflowStatus(item)] || classes.not_set;
+    },
+
+    workflowStatusIcon(item) {
+      const icons = {
+        not_set: "fa-solid fa-minus-circle",
+        submitted: "fa-solid fa-paper-plane",
+        reviewed: "fa-solid fa-clipboard-check",
+        approved: "fa-solid fa-circle-check",
+        returned: "fa-solid fa-rotate-left",
+      };
+      return icons[this.getWorkflowStatus(item)] || icons.not_set;
+    },
+
+    workflowStepReached(item, targetStep) {
+      const order = ["submitted", "reviewed", "approved"];
+      const current = this.getWorkflowStatus(item);
+      if (current === "returned") return targetStep === "submitted";
+      const currentIndex = order.indexOf(current);
+      return currentIndex >= order.indexOf(targetStep);
+    },
+
     clearSearchFilters() {
       this.searchFilters = {
         keyword: "",
@@ -1027,6 +1284,7 @@ export default {
         period: "",
         style: "",
         status: "",
+        workflowStatus: "",
       };
     },
 
@@ -1178,14 +1436,97 @@ export default {
       }
     },
 
-    onProvinceChange() {
+    async fetchLocations(level, parentCode) {
+      if (!parentCode) return [];
+      const response = await apiClient.get("/locations", {
+        params: { level, parent_code: parentCode },
+      });
+      return Array.isArray(response.data) ? response.data : [];
+    },
+
+    async LoadDistricts() {
+      this.loadingDistricts = true;
+      try {
+        this.districtOptions = await this.fetchLocations("district", this.province);
+      } catch (error) {
+        console.error("Failed to load districts:", error);
+        this.districtOptions = [];
+        this.$toast.error(error.response?.data?.message || "Unable to load districts.");
+      } finally {
+        this.loadingDistricts = false;
+      }
+    },
+
+    async LoadCommunes() {
+      this.loadingCommunes = true;
+      try {
+        this.communeOptions = await this.fetchLocations("commune", this.districtCode);
+      } catch (error) {
+        console.error("Failed to load communes:", error);
+        this.communeOptions = [];
+        this.$toast.error(error.response?.data?.message || "Unable to load communes.");
+      } finally {
+        this.loadingCommunes = false;
+      }
+    },
+
+    async LoadVillages() {
+      this.loadingVillages = true;
+      try {
+        this.villageOptions = await this.fetchLocations("village", this.communeCode);
+      } catch (error) {
+        console.error("Failed to load villages:", error);
+        this.villageOptions = [];
+        this.$toast.error(error.response?.data?.message || "Unable to load villages.");
+      } finally {
+        this.loadingVillages = false;
+      }
+    },
+
+    async onProvinceChange() {
       const selectedProvince = this.provinceOptions.find(
         item => item.code === this.province
       );
+      this.province_kh = selectedProvince ? selectedProvince.name_km : "";
 
-      this.province_kh = selectedProvince
-        ? selectedProvince.name_km
-        : "";
+      // A changed province invalidates all lower-level selections.
+      this.districtCode = "";
+      this.communeCode = "";
+      this.villageCode = "";
+      this.district_kh = "";
+      this.commune_kh = "";
+      this.village_kh = "";
+      this.districtOptions = [];
+      this.communeOptions = [];
+      this.villageOptions = [];
+
+      if (this.province) await this.LoadDistricts();
+    },
+
+    async onDistrictChange() {
+      const selected = this.districtOptions.find(item => item.code === this.districtCode);
+      this.district_kh = selected ? selected.name_kh : (this.districtCode === "__legacy__" ? this.district_kh : "");
+      this.communeCode = "";
+      this.villageCode = "";
+      this.commune_kh = "";
+      this.village_kh = "";
+      this.communeOptions = [];
+      this.villageOptions = [];
+      if (selected) await this.LoadCommunes();
+    },
+
+    async onCommuneChange() {
+      const selected = this.communeOptions.find(item => item.code === this.communeCode);
+      this.commune_kh = selected ? selected.name_kh : (this.communeCode === "__legacy__" ? this.commune_kh : "");
+      this.villageCode = "";
+      this.village_kh = "";
+      this.villageOptions = [];
+      if (selected) await this.LoadVillages();
+    },
+
+    onVillageChange() {
+      const selected = this.villageOptions.find(item => item.code === this.villageCode);
+      this.village_kh = selected ? selected.name_kh : (this.villageCode === "__legacy__" ? this.village_kh : "");
     },
 
     async LoadReferenceData() {
@@ -1224,11 +1565,51 @@ export default {
     // =========================
 
     openImageViewer(src) {
-      if (src) this.imageViewerSrc = src;
+      if (!src) return;
+      const photos = this.availableViewerImages;
+      this.imageViewerIndex = photos.findIndex(item => item.preview === src);
+      if (this.imageViewerIndex < 0) this.imageViewerIndex = 0;
+      this.imageViewerSrc = photos[this.imageViewerIndex]
+        ? photos[this.imageViewerIndex].preview
+        : src;
+      window.addEventListener("keydown", this.handleImageViewerKeydown);
+      this.$nextTick(() => {
+        if (this.$refs.imageViewer) this.$refs.imageViewer.focus();
+      });
+    },
+
+    handleImageViewerKeydown(event) {
+      if (!this.imageViewerSrc) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        this.showPreviousImage();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        this.showNextImage();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        this.closeImageViewer();
+      }
+    },
+
+    showPreviousImage() {
+      const photos = this.availableViewerImages;
+      if (photos.length < 2) return;
+      this.imageViewerIndex = (this.imageViewerIndex - 1 + photos.length) % photos.length;
+      this.imageViewerSrc = photos[this.imageViewerIndex].preview;
+    },
+
+    showNextImage() {
+      const photos = this.availableViewerImages;
+      if (photos.length < 2) return;
+      this.imageViewerIndex = (this.imageViewerIndex + 1) % photos.length;
+      this.imageViewerSrc = photos[this.imageViewerIndex].preview;
     },
 
     closeImageViewer() {
       this.imageViewerSrc = null;
+      this.imageViewerIndex = -1;
+      window.removeEventListener("keydown", this.handleImageViewerKeydown);
     },
 
     addMoreImage() {
@@ -1343,6 +1724,12 @@ export default {
       this.district_kh = "";
       this.province = "";
       this.province_kh = "";
+      this.districtCode = "";
+      this.communeCode = "";
+      this.villageCode = "";
+      this.districtOptions = [];
+      this.communeOptions = [];
+      this.villageOptions = [];
 
       this.coordinate_system = "";
       this.utm_x = null;
@@ -1358,7 +1745,7 @@ export default {
       this.Site_Remark = "";
       this.Religion = "";
       this.Religion_Description = "";
-      this.site_medium = "";
+      this.site_medium = [];
       this.site_medium_Description = "";
       this.Artifact_Description = "";
       this.Period_Style_Description = "";
@@ -1441,7 +1828,9 @@ export default {
         Site_Remark: this.Site_Remark,
         Religion: this.Religion,
         Religion_Description: this.Religion_Description,
-        site_medium: this.site_medium,
+        site_medium: Array.isArray(this.site_medium)
+          ? [...this.site_medium]
+          : (this.site_medium ? [this.site_medium] : []),
         site_medium_Description: this.site_medium_Description,
         Artifact_Description: this.Artifact_Description,
         Period_Style_Description: this.Period_Style_Description,
@@ -1701,7 +2090,10 @@ export default {
       this.Site_Remark = item.Site_Remark || "";
       this.Religion = item.Religion || "";
       this.Religion_Description = item.Religion_Description || "";
-      this.site_medium = item.site_medium || "";
+      // Support both legacy single-string values and the new multi-value array.
+      this.site_medium = Array.isArray(item.site_medium)
+        ? item.site_medium.filter(Boolean)
+        : (item.site_medium ? [String(item.site_medium)] : []);
       this.site_medium_Description = item.site_medium_Description || "";
       this.Artifact_Description = item.Artifact_Description || "";
       this.Period_Style_Description = item.Period_Style_Description || "";
@@ -1770,6 +2162,42 @@ export default {
         ? matchedProvince.name_km
         : (item.province_kh || "");
 
+      // Load each child level in sequence so legacy Khmer names can be
+      // matched to official codes without changing the stored site fields.
+      this.districtCode = "";
+      this.communeCode = "";
+      this.villageCode = "";
+      this.districtOptions = [];
+      this.communeOptions = [];
+      this.villageOptions = [];
+
+      if (this.province) {
+        await this.LoadDistricts();
+        const savedDistrict = this.districtOptions.find(
+          location => location.name_kh === this.district_kh
+        );
+        this.districtCode = savedDistrict ? savedDistrict.code : (this.district_kh ? "__legacy__" : "");
+
+        if (savedDistrict) {
+          await this.LoadCommunes();
+          const savedCommune = this.communeOptions.find(
+            location => location.name_kh === this.commune_kh
+          );
+          this.communeCode = savedCommune ? savedCommune.code : (this.commune_kh ? "__legacy__" : "");
+
+          if (savedCommune) {
+            await this.LoadVillages();
+            const savedVillage = this.villageOptions.find(
+              location => location.name_kh === this.village_kh
+            );
+            this.villageCode = savedVillage ? savedVillage.code : (this.village_kh ? "__legacy__" : "");
+          } else if (this.commune_kh) {
+            this.communeCode = "__legacy__";
+          }
+        } else if (this.district_kh) {
+          this.districtCode = "__legacy__";
+        }
+      }
 
       // =========================
       // COORDINATES
@@ -1889,6 +2317,10 @@ export default {
   // =========================
   // MOUNTED
   // =========================
+
+  beforeUnmount() {
+    window.removeEventListener("keydown", this.handleImageViewerKeydown);
+  },
 
   async mounted() {
     await Promise.all([
@@ -2133,6 +2565,7 @@ export default {
 }
 .site-image-viewer-close {
   position: absolute;
+  z-index: 2003;
   top: 12px;
   right: 20px;
   width: 44px;
@@ -2146,6 +2579,40 @@ export default {
   cursor: pointer;
 }
 .site-image-viewer-close:hover { background: rgba(255, 255, 255, .28); }
+.site-image-viewer-nav {
+  position: absolute;
+  z-index: 2002;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 64px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: rgba(255, 255, 255, .16);
+  font-size: 28px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.site-image-viewer-nav:hover:not(:disabled) { background: rgba(255, 255, 255, .30); }
+.site-image-viewer-nav:disabled { opacity: .35; cursor: not-allowed; }
+.site-image-viewer-prev { left: 20px; }
+.site-image-viewer-next { right: 20px; }
+.site-image-viewer-counter {
+  position: absolute;
+  z-index: 2002;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 20px;
+  color: #fff;
+  background: rgba(0, 0, 0, .55);
+  font-size: 14px;
+}
 
 @media (min-width: 1600px) {
   .hs-page { max-width: 1900px; }
@@ -2189,4 +2656,106 @@ export default {
   .hs-search-card .card-header strong { font-size: .86rem; }
   .hs-search-card .card-header small { display: block; margin: 3px 0 0 !important; }
 }
+
+/* Review workflow UI preview */
+.workflow-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.workflow-not-set {
+  color: #64748b;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+.workflow-submitted {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.workflow-reviewed {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.workflow-approved {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.workflow-returned {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.workflow-detail-panel {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.workflow-steps {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 4px 12px;
+}
+.workflow-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 76px;
+  color: #94a3b8;
+}
+.workflow-step-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 13px;
+}
+.workflow-step.is-complete { color: #166534; }
+.workflow-step.is-complete .workflow-step-dot {
+  color: #fff;
+  border-color: #16a34a;
+  background: #16a34a;
+}
+.workflow-step-label {
+  font-size: .72rem;
+  font-weight: 600;
+  text-align: center;
+}
+.workflow-step-line {
+  height: 2px;
+  flex: 1 1 auto;
+  min-width: 20px;
+  margin: 0 4px 22px;
+  background: #cbd5e1;
+}
+.workflow-step-line.is-complete { background: #16a34a; }
+.workflow-detail-hint {
+  padding-top: 9px;
+  border-top: 1px solid #e9eef4;
+  color: #64748b;
+  font-size: .74rem;
+}
+@media (max-width: 480px) {
+  .workflow-detail-panel { padding: 11px; }
+  .workflow-step { min-width: 62px; }
+  .workflow-step-label { font-size: .65rem; }
+  .workflow-step-line { min-width: 10px; margin-left: 1px; margin-right: 1px; }
+}
+
 </style>
