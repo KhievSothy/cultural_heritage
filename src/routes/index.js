@@ -156,13 +156,36 @@ router.beforeEach(async (to, from, next) => {
 
       if (
         requiredPermissions &&
-        profile.role !== "administrator"
+        !["administrator", "registrar"].includes(profile.role)
       ) {
-        const userPermissions = profile.permissions || [];
+        const ROLE_PERMISSIONS = {
+          registrar: ["site.register"],
+          reviewer: ["site.review", "site.approve"],
+          administrator: [
+            "site.register",
+            "site.review",
+            "site.approve",
+            "site.manage",
+          ],
+          management: [],
+        };
+
+        const userPermissions = [
+          ...(ROLE_PERMISSIONS[profile.role] || []),
+          ...(profile.permissions || []),
+        ];
 
         const hasPermission = requiredPermissions.some(
           (permission) => userPermissions.includes(permission)
         );
+
+        if (!hasPermission) {
+          $toast.error("You do not have permission to access this page.", {
+            position: "top-right",
+          });
+
+          return next("/admin-dashboard");
+        }
 
         if (!hasPermission) {
           $toast.error("You do not have permission to access this page.", {

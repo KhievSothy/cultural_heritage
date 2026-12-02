@@ -441,39 +441,60 @@
             
             <!-- District -->
             <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ស្រុក/ខណ្ឌ
-              </label>
-
-              <input
-                type="text"
-                v-model="district_kh"
-                class="form-control"
-              />
+              <label class="form-label">ស្រុក/ខណ្ឌ</label>
+              <select
+                v-model="districtCode"
+                @change="onDistrictChange"
+                class="form-select"
+                :disabled="!province || loadingDistricts"
+              >
+                <option value="">{{ loadingDistricts ? "កំពុងផ្ទុក..." : "ជ្រើសរើសស្រុក/ខណ្ឌ" }}</option>
+                <option
+                  v-if="districtCode === '__legacy__'"
+                  value="__legacy__"
+                >{{ district_kh }} (ទិន្នន័យចាស់)</option>
+                <option v-for="item in districtOptions" :key="item.code" :value="item.code">
+                  {{ item.name_kh }}{{ item.name_en ? ` (${item.name_en})` : "" }}
+                </option>
+              </select>
             </div>
+
             <!-- Commune -->
             <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ឃុំ/សង្កាត់
-              </label>
-
-              <input
-                type="text"
-                v-model="commune_kh"
-                class="form-control"
-              />
+              <label class="form-label">ឃុំ/សង្កាត់</label>
+              <select
+                v-model="communeCode"
+                @change="onCommuneChange"
+                class="form-select"
+                :disabled="!districtCode || districtCode === '__legacy__' || loadingCommunes"
+              >
+                <option value="">{{ loadingCommunes ? "កំពុងផ្ទុក..." : "ជ្រើសរើសឃុំ/សង្កាត់" }}</option>
+                <option v-if="communeCode === '__legacy__'" value="__legacy__">
+                  {{ commune_kh }} (ទិន្នន័យចាស់)
+                </option>
+                <option v-for="item in communeOptions" :key="item.code" :value="item.code">
+                  {{ item.name_kh }}{{ item.name_en ? ` (${item.name_en})` : "" }}
+                </option>
+              </select>
             </div>
+
             <!-- Village -->
             <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ភូមិ
-              </label>
-
-              <input
-                type="text"
-                v-model="village_kh"
-                class="form-control"
-              />
+              <label class="form-label">ភូមិ</label>
+              <select
+                v-model="villageCode"
+                @change="onVillageChange"
+                class="form-select"
+                :disabled="!communeCode || communeCode === '__legacy__' || loadingVillages"
+              >
+                <option value="">{{ loadingVillages ? "កំពុងផ្ទុក..." : "ជ្រើសរើសភូមិ" }}</option>
+                <option v-if="villageCode === '__legacy__'" value="__legacy__">
+                  {{ village_kh }} (ទិន្នន័យចាស់)
+                </option>
+                <option v-for="item in villageOptions" :key="item.code" :value="item.code">
+                  {{ item.name_kh }}{{ item.name_en ? ` (${item.name_en})` : "" }}
+                </option>
+              </select>
             </div>
 
           </div>
@@ -490,7 +511,51 @@
             </div>
             <div class="col-md-6 mb-3">
               <label class="form-label">Site Medium / វត្ថុធាតុ</label>
-              <input type="text" v-model="site_medium" class="form-control" />
+              <div class="position-relative w-100">
+                <button
+                  type="button"
+                  class="form-select text-start"
+                  :aria-expanded="showSiteMediumDropdown ? 'true' : 'false'"
+                  @click.stop="showSiteMediumDropdown = !showSiteMediumDropdown"
+                >
+                  <span v-if="site_medium.length">
+                    {{ site_medium.join(", ") }}
+                  </span>
+                  <span v-else class="text-muted">
+                    Select materials / ជ្រើសរើសវត្ថុធាតុ
+                  </span>
+                </button>
+                <div
+                  v-if="showSiteMediumDropdown"
+                  class="border rounded bg-white shadow-sm p-2 mt-1 w-100"
+                  style="position: absolute; top: 100%; left: 0; z-index: 1055; max-height: 260px; overflow-y: auto;"
+                  @click.stop
+                >
+                  <label
+                    v-for="option in siteMediumOptionsForDisplay"
+                    :key="option.value"
+                    class="form-check py-1 mb-1"
+                  >
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      :value="option.value"
+                      v-model="site_medium"
+                    />
+                    <span class="form-check-label">{{ option.label }}</span>
+                  </label>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary w-100 mt-2"
+                    @click="showSiteMediumDropdown = false"
+                  >
+                    Done / រួចរាល់
+                  </button>
+                </div>
+              </div>
+              <small class="form-text text-muted">
+                Select all applicable materials / ជ្រើសរើសវត្ថុធាតុទាំងអស់ដែលពាក់ព័ន្ធ
+              </small>
             </div>
             <div class="col-md-6 mb-3">
               <label class="form-label">Religion Description</label>
@@ -910,6 +975,26 @@ export default {
       reference_periods: [],
       reference_styles: [],
       provinceOptions: [],
+      districtOptions: [],
+      communeOptions: [],
+      villageOptions: [],
+      districtCode: "",
+      communeCode: "",
+      villageCode: "",
+      loadingDistricts: false,
+      loadingCommunes: false,
+      loadingVillages: false,
+      siteMediumOptions: [
+        { value: "Sandstone", label: "Sandstone / ថ្មភក់" },
+        { value: "Laterite", label: "Laterite / ថ្មបាយក្រៀម" },
+        { value: "Brick", label: "Brick / ឥដ្ឋ" },
+        { value: "Wood", label: "Wood / ឈើ" },
+        { value: "Metal", label: "Metal / លោហៈ" },
+        { value: "Ceramic", label: "Ceramic / សេរ៉ាមិច" },
+        { value: "Mixed Materials", label: "Mixed Materials / វត្ថុធាតុចម្រុះ" },
+        { value: "Other", label: "Other / ផ្សេងៗ" },
+        { value: "Unknown", label: "Unknown / មិនស្គាល់" },
+      ],
 
       current_lang: this.$i18n.locale,
 
@@ -931,7 +1016,8 @@ export default {
       Site_Remark: "",
       Religion: "",
       Religion_Description: "",
-      site_medium: "",
+      site_medium: [],
+      showSiteMediumDropdown: false,
       site_medium_Description: "",
       Artifact_Description: "",
       Period_Style_Description: "",
@@ -981,6 +1067,14 @@ export default {
   },
 
   computed: {
+    siteMediumOptionsForDisplay() {
+      const knownValues = this.siteMediumOptions.map(option => option.value);
+      const legacyValues = this.site_medium
+        .filter(value => !knownValues.includes(value))
+        .map(value => ({ value, label: value }));
+      return [...this.siteMediumOptions, ...legacyValues];
+    },
+
     availableViewerImages() {
       return this.images.filter(item => item && item.preview);
     },
@@ -1213,14 +1307,97 @@ export default {
       }
     },
 
-    onProvinceChange() {
+    async fetchLocations(level, parentCode) {
+      if (!parentCode) return [];
+      const response = await apiClient.get("/locations", {
+        params: { level, parent_code: parentCode },
+      });
+      return Array.isArray(response.data) ? response.data : [];
+    },
+
+    async LoadDistricts() {
+      this.loadingDistricts = true;
+      try {
+        this.districtOptions = await this.fetchLocations("district", this.province);
+      } catch (error) {
+        console.error("Failed to load districts:", error);
+        this.districtOptions = [];
+        this.$toast.error(error.response?.data?.message || "Unable to load districts.");
+      } finally {
+        this.loadingDistricts = false;
+      }
+    },
+
+    async LoadCommunes() {
+      this.loadingCommunes = true;
+      try {
+        this.communeOptions = await this.fetchLocations("commune", this.districtCode);
+      } catch (error) {
+        console.error("Failed to load communes:", error);
+        this.communeOptions = [];
+        this.$toast.error(error.response?.data?.message || "Unable to load communes.");
+      } finally {
+        this.loadingCommunes = false;
+      }
+    },
+
+    async LoadVillages() {
+      this.loadingVillages = true;
+      try {
+        this.villageOptions = await this.fetchLocations("village", this.communeCode);
+      } catch (error) {
+        console.error("Failed to load villages:", error);
+        this.villageOptions = [];
+        this.$toast.error(error.response?.data?.message || "Unable to load villages.");
+      } finally {
+        this.loadingVillages = false;
+      }
+    },
+
+    async onProvinceChange() {
       const selectedProvince = this.provinceOptions.find(
         item => item.code === this.province
       );
+      this.province_kh = selectedProvince ? selectedProvince.name_km : "";
 
-      this.province_kh = selectedProvince
-        ? selectedProvince.name_km
-        : "";
+      // A changed province invalidates all lower-level selections.
+      this.districtCode = "";
+      this.communeCode = "";
+      this.villageCode = "";
+      this.district_kh = "";
+      this.commune_kh = "";
+      this.village_kh = "";
+      this.districtOptions = [];
+      this.communeOptions = [];
+      this.villageOptions = [];
+
+      if (this.province) await this.LoadDistricts();
+    },
+
+    async onDistrictChange() {
+      const selected = this.districtOptions.find(item => item.code === this.districtCode);
+      this.district_kh = selected ? selected.name_kh : (this.districtCode === "__legacy__" ? this.district_kh : "");
+      this.communeCode = "";
+      this.villageCode = "";
+      this.commune_kh = "";
+      this.village_kh = "";
+      this.communeOptions = [];
+      this.villageOptions = [];
+      if (selected) await this.LoadCommunes();
+    },
+
+    async onCommuneChange() {
+      const selected = this.communeOptions.find(item => item.code === this.communeCode);
+      this.commune_kh = selected ? selected.name_kh : (this.communeCode === "__legacy__" ? this.commune_kh : "");
+      this.villageCode = "";
+      this.village_kh = "";
+      this.villageOptions = [];
+      if (selected) await this.LoadVillages();
+    },
+
+    onVillageChange() {
+      const selected = this.villageOptions.find(item => item.code === this.villageCode);
+      this.village_kh = selected ? selected.name_kh : (this.villageCode === "__legacy__" ? this.village_kh : "");
     },
 
     async LoadReferenceData() {
@@ -1418,6 +1595,12 @@ export default {
       this.district_kh = "";
       this.province = "";
       this.province_kh = "";
+      this.districtCode = "";
+      this.communeCode = "";
+      this.villageCode = "";
+      this.districtOptions = [];
+      this.communeOptions = [];
+      this.villageOptions = [];
 
       this.coordinate_system = "";
       this.utm_x = null;
@@ -1433,7 +1616,7 @@ export default {
       this.Site_Remark = "";
       this.Religion = "";
       this.Religion_Description = "";
-      this.site_medium = "";
+      this.site_medium = [];
       this.site_medium_Description = "";
       this.Artifact_Description = "";
       this.Period_Style_Description = "";
@@ -1516,7 +1699,9 @@ export default {
         Site_Remark: this.Site_Remark,
         Religion: this.Religion,
         Religion_Description: this.Religion_Description,
-        site_medium: this.site_medium,
+        site_medium: Array.isArray(this.site_medium)
+          ? [...this.site_medium]
+          : (this.site_medium ? [this.site_medium] : []),
         site_medium_Description: this.site_medium_Description,
         Artifact_Description: this.Artifact_Description,
         Period_Style_Description: this.Period_Style_Description,
@@ -1776,7 +1961,10 @@ export default {
       this.Site_Remark = item.Site_Remark || "";
       this.Religion = item.Religion || "";
       this.Religion_Description = item.Religion_Description || "";
-      this.site_medium = item.site_medium || "";
+      // Support both legacy single-string values and the new multi-value array.
+      this.site_medium = Array.isArray(item.site_medium)
+        ? item.site_medium.filter(Boolean)
+        : (item.site_medium ? [String(item.site_medium)] : []);
       this.site_medium_Description = item.site_medium_Description || "";
       this.Artifact_Description = item.Artifact_Description || "";
       this.Period_Style_Description = item.Period_Style_Description || "";
@@ -1845,6 +2033,42 @@ export default {
         ? matchedProvince.name_km
         : (item.province_kh || "");
 
+      // Load each child level in sequence so legacy Khmer names can be
+      // matched to official codes without changing the stored site fields.
+      this.districtCode = "";
+      this.communeCode = "";
+      this.villageCode = "";
+      this.districtOptions = [];
+      this.communeOptions = [];
+      this.villageOptions = [];
+
+      if (this.province) {
+        await this.LoadDistricts();
+        const savedDistrict = this.districtOptions.find(
+          location => location.name_kh === this.district_kh
+        );
+        this.districtCode = savedDistrict ? savedDistrict.code : (this.district_kh ? "__legacy__" : "");
+
+        if (savedDistrict) {
+          await this.LoadCommunes();
+          const savedCommune = this.communeOptions.find(
+            location => location.name_kh === this.commune_kh
+          );
+          this.communeCode = savedCommune ? savedCommune.code : (this.commune_kh ? "__legacy__" : "");
+
+          if (savedCommune) {
+            await this.LoadVillages();
+            const savedVillage = this.villageOptions.find(
+              location => location.name_kh === this.village_kh
+            );
+            this.villageCode = savedVillage ? savedVillage.code : (this.village_kh ? "__legacy__" : "");
+          } else if (this.commune_kh) {
+            this.communeCode = "__legacy__";
+          }
+        } else if (this.district_kh) {
+          this.districtCode = "__legacy__";
+        }
+      }
 
       // =========================
       // COORDINATES
