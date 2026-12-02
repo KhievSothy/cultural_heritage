@@ -87,9 +87,17 @@ const routes = [
         component: Dashboard,
       },
       {
-        path: "historical-site", // Change this to a relative path
+        path: "historical-site",
         name: "historical-site",
         component: HistoricalSiteAdmin,
+        meta: {
+          anyPermissions: [
+            "site.register",
+            "site.review",
+            "site.approve",
+            "site.manage",
+          ],
+        },
       },
       {
         path: "missing-artefact", // Change this to a relative path
@@ -115,31 +123,69 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to, from, next) => {
-  // Check if the route requires authentication
-  if (to.matched.some((record) => record.meta.requiresAuth)) {
-    if (!AuthService.isAuthenticated()) {
-      // If not authenticated, show error and redirect to login
-      $toast.error("Token Expired or Invalid Token!", {
-        position: "top-right",
-      });
+router.beforeEach(async (to, from, next) => {
+  const requiresAuth = to.matched.some(
+    (record) => record.meta.requiresAuth
+  );
+
+  const token = localStorage.getItem("authToken");
+
+  if (requiresAuth || to.path === "/admin-login") {
+    if (!token || AuthService.isTokenExpired()) {
       AuthService.logout();
-      next("/admin-login");
-    } else {
-      // Proceed to the protected route
-      next();
+
+      if (requiresAuth) {
+        $toast.error("Please log in to continue.", {
+          position: "top-right",
+        });
+
+        return next("/admin-login");
+      }
+
+      return next();
+    }
+
+    try {
+      const profile = await AuthService.getMe();
+
+      if (to.path === "/admin-login") {
+        return next("/admin-dashboard");
+      }
+
+      const requiredPermissions = to.meta.anyPermissions;
+
+      if (
+        requiredPermissions &&
+        profile.role !== "administrator"
+      ) {
+        const userPermissions = profile.permissions || [];
+
+        const hasPermission = requiredPermissions.some(
+          (permission) => userPermissions.includes(permission)
+        );
+
+        if (!hasPermission) {
+          $toast.error("You do not have permission to access this page.", {
+            position: "top-right",
+          });
+
+          return next("/admin-dashboard");
+        }
+      }
+
+      return next();
+    } catch (error) {
+      AuthService.logout();
+
+      if (requiresAuth) {
+        return next("/admin-login");
+      }
+
+      return next();
     }
   }
-  // If the user is authenticated and trying to access the login page
-  else if (to.path === "/admin-login" && AuthService.isAuthenticated()) {
-    console.log("Already authenticated, redirecting to the current route.");
 
-    // Redirect to the user's current route or dashboard
-    next("/admin-dashboard");
-  } else {
-    // Allow navigation for public routes
-    next();
-  }
+  return next();
 });
 
 export default router;

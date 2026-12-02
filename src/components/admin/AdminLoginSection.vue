@@ -1,62 +1,68 @@
+
 <template>
   <div class="login-container">
-    <div class="row g-0 w-100 h-100 shadow-lg">
-      <div
-        class="col-lg-6 form-container d-flex align-items-center justify-content-center"
-      >
-        <div
-          class="w-75 d-flex justify-content-center"
-          style="flex-direction: column"
-        >
+    <div class="login-card">
+      <div class="form-container">
+        <div class="login-content">
+
           <img
-            src="http://www.mcfa.gov.kh/template/site/css/images/logo.png"
-            alt="mcfa"
-            style="max-width: 500px; margin: 0 auto"
+            src="/images/MCFA-Logo.png"
+            alt="Ministry of Culture and Fine Arts"
+            class="ministry-logo"
           />
-          <h2 class="text-center mt-5" style="color: goldenrod">
+                    <h2 class="text-center mt-4">
             Cultural Heritage
           </h2>
-          <h3 class="text-center mt-3 mb-4" style="color: goldenrod">
+
+          <h3 class="text-center mt-3 mb-4">
             ចូលគ្រប់គ្រងគេហទំព័រ
           </h3>
+
           <hr />
+
           <form @submit.prevent="handleSubmit">
-            <div class="mt-2">
-              <label for="email" class="form-label text-white"
-                >Email address</label
-              >
+            <div class="mt-3">
+              <label for="email" class="form-label text-white">
+                Email address
+              </label>
               <input
                 type="email"
                 class="form-control form-control-lg"
                 id="email"
                 v-model="email"
                 placeholder="Enter email"
+                required
               />
             </div>
+
             <div class="mt-3">
-              <label for="password" class="form-label text-white"
-                >Password</label
-              >
+              <label for="password" class="form-label text-white">
+                Password
+              </label>
               <input
                 type="password"
                 class="form-control form-control-lg"
                 id="password"
                 v-model="password"
                 placeholder="Enter password"
+                required
               />
             </div>
+
             <div class="d-grid mt-4">
               <button type="submit" class="btn btn-warning btn-lg">
-                <i class="fa-solid fa-right-to-bracket"></i> ចូលប្រើប្រាស់
+                <i class="fa-solid fa-right-to-bracket"></i>
+                ចូលប្រើប្រាស់
               </button>
             </div>
           </form>
+
         </div>
       </div>
-      <div class="col-lg-6 login-image d-none d-lg-block"></div>
     </div>
   </div>
 </template>
+
 
 <script>
 import { AuthService } from "@/services/auth.service";
@@ -70,19 +76,34 @@ export default {
   },
   methods: {
     async handleSubmit() {
-      if ((this.email === "") | (this.password === "")) {
-        this.$toast.error("Please Input All The Required Fields!");
+      if (!this.email.trim() || !this.password) {
+        this.$toast.error("Please input all required fields!");
         return;
       }
 
       try {
         await AuthService.login(this.email, this.password);
+
         this.$toast.success("Authenticated!");
-        // window.location.href = "/admin-dashboard";
-        this.$router.push({ path: `admin-dashboard` });
+
+        await this.$router.push("/admin-dashboard");
       } catch (error) {
-        console.log(error);
-        this.$toast.error(error.response.data || "Authenticate Failed!");
+        console.error("Login error:", error);
+
+        let message = "Authentication failed!";
+
+        if (error.response) {
+          message =
+            error.response.data?.message ||
+            error.response.data?.error ||
+            message;
+        } else if (error.request) {
+          message = "Cannot connect to the server. Please try again.";
+        } else if (error.message) {
+          message = error.message;
+        }
+
+        this.$toast.error(message);
       }
     },
   },
@@ -92,22 +113,83 @@ export default {
 };
 </script>
 
+
+
 <style scoped>
 .login-container {
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.form-container {
-  background: #292929;
-  padding: 2rem;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-.login-image {
-  height: 100%;
-  background: url("https://withlocals-com-res.cloudinary.com/image/upload/w_412,h_400,c_fill,g_auto,q_auto,dpr_3.0,f_auto/657ebebb96d93ca77a5b697364ef7348")
-    no-repeat center center;
+  padding: 20px;
+
+  background:
+    linear-gradient(
+      rgba(0, 0, 0, 0.45),
+      rgba(0, 0, 0, 0.45)
+    ),
+    url("~@/../public/images/temple.jpg") no-repeat center center;
+
   background-size: cover;
+  background-position: center;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 480px;
+}
+
+.form-container {
+  width: 100%;
+  padding: 40px;
+  border-radius: 15px;
+
+  /* Transparent glass effect */
+  background: rgba(25, 25, 25, 0.65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+
+  border: 1px solid rgba(255, 255, 255, 0.2);
+
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.login-content {
+  width: 100%;
+}
+
+.ministry-logo {
+  display: block;
+  max-width: 100px;
+  margin: auto;
+}
+
+.login-content h2,
+.login-content h3 {
+  color: goldenrod;
+}
+
+.login-content hr {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.login-content .form-control {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.login-content .btn-warning {
+  font-weight: 600;
+}
+
+/* Mobile responsive */
+@media (max-width: 576px) {
+  .form-container {
+    padding: 30px 22px;
+  }
+
+  .login-container {
+    background-attachment: scroll;
+  }
 }
 </style>
+
