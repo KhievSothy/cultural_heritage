@@ -1,9 +1,13 @@
-```vue
 <template>
-  <h2>ប្រវត្តិសាស្ត្រ</h2>
+  <div class="hs-page container-fluid">
+    <div class="hs-page-heading">
+      <div>
+        <h2 class="hs-page-title">បញ្ជីបុរាណស្ថាន</h2>
+        <p class="hs-page-subtitle">គ្រប់គ្រង និងស្វែងរកទិន្នន័យបុរាណស្ថាន</p>
+      </div>
 
   <button
-    class="btn btn-primary mt-3"
+    class="btn btn-primary hs-create-btn"
     data-bs-toggle="modal"
     data-bs-target="#hsModal"
     id="btnOpenModal"
@@ -12,15 +16,132 @@
     <i class="fa-solid fa-plus"></i> បង្កើតថ្មី
   </button>
 
-  <hr />
+    </div>
 
-  <table class="table">
+  <!-- ADVANCED SEARCH -->
+  <section class="card border-0 shadow-sm my-3 hs-search-card">
+    <div class="card-header bg-light d-flex justify-content-between align-items-center py-2">
+      <div>
+        <strong><i class="fa-solid fa-magnifying-glass me-2"></i>ស្វែងរកបុរាណស្ថាន</strong>
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        @click="showAdvancedSearch = !showAdvancedSearch"
+      >
+        {{ showAdvancedSearch ? "លាក់" : "បង្ហាញ" }}
+        <i :class="showAdvancedSearch ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'"></i>
+      </button>
+    </div>
+
+    <div v-if="showAdvancedSearch" class="card-body py-3">
+      <div class="row g-2">
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">ពាក្យគន្លឹះ / Keyword</label>
+          <input
+            v-model.trim="searchFilters.keyword"
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="លេខចុះបញ្ជី, ឈ្មោះ, IK Number, ទីតាំង..."
+          />
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">ខេត្ត/រាជធានី</label>
+          <select v-model="searchFilters.province" class="form-select form-select-sm">
+            <option value="">គ្រប់ខេត្ត/រាជធានី</option>
+            <option v-for="province in availableProvinces" :key="province" :value="province">
+              {{ province }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">ប្រភេទស្ថានីយ</label>
+          <select v-model="searchFilters.category" class="form-select form-select-sm">
+            <option value="">គ្រប់ប្រភេទ</option>
+            <option v-for="item in reference_categories" :key="item._id" :value="item.code">
+              {{ item.name_kh }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">ចំណាត់ថ្នាក់ស្ថានីយ</label>
+          <select v-model="searchFilters.type" class="form-select form-select-sm">
+            <option value="">គ្រប់ចំណាត់ថ្នាក់</option>
+            <option
+              v-for="item in reference_types.filter(type => !searchFilters.category || type.parent_code === searchFilters.category)"
+              :key="item._id"
+              :value="item.code"
+            >
+              {{ item.name_kh }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">សម័យកាល</label>
+          <select v-model="searchFilters.period" class="form-select form-select-sm">
+            <option value="">គ្រប់សម័យកាល</option>
+            <option v-for="item in reference_periods" :key="item._id" :value="item.code">
+              {{ item.name_kh }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">រចនាបថ</label>
+          <select v-model="searchFilters.style" class="form-select form-select-sm">
+            <option value="">គ្រប់រចនាបថ</option>
+            <option v-for="item in reference_styles" :key="item._id" :value="item.code">
+              {{ item.name_kh }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 col-lg-4">
+          <label class="form-label small mb-1">ស្ថានភាព</label>
+          <select v-model="searchFilters.status" class="form-select form-select-sm">
+            <option value="">ទាំងអស់</option>
+            <option value="enabled">បើកដំណើរការ</option>
+            <option value="disabled">បិទដំណើរការ</option>
+          </select>
+        </div>
+
+        <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+          <small class="text-muted">
+            បង្ហាញ {{ filteredHistoricalSites.length }} / {{ historical_site_data.length }} ស្ថានីយ
+          </small>
+          <div class="d-flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="btn btn-sm btn-success"
+              :disabled="filteredHistoricalSites.length === 0"
+              @click="exportFilteredToExcel"
+            >
+              <i class="fa-solid fa-file-excel me-1"></i> Export Excel
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="clearSearchFilters">
+              <i class="fa-solid fa-rotate-left me-1"></i> សម្អាតឡើងវិញ
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="hs-table-wrap">
+  <div class="table-responsive">
+  <table class="table table-hover align-middle hs-table">
     <thead>
       <tr>
         <th scope="col">No</th>
         <th scope="col">លេខចុះបញ្ជី</th>
-        <th scope="col">ឈ្មោះ(Khmer)</th>
-        <th scope="col">ឈ្មោះ(English)</th>
+        <th scope="col">ឈ្មោះ (Khmer)</th>
+        <th scope="col">ប្រភេទស្ថានីយ</th>
+        <th scope="col">ខេត្ត/រាជធានី</th>
+        <th scope="col">កាលបរិច្ឆេទចុះបញ្ជី</th>
         <th class="text-center" scope="col">បើកដំណើរការ</th>
         <th scope="col">Action</th>
       </tr>
@@ -28,16 +149,20 @@
 
     <tbody>
       <tr
-        v-for="(item, index) in historical_site_data"
+        v-for="(item, index) in filteredHistoricalSites"
         :key="item._id"
       >
         <th scope="row">{{ index + 1 }}</th>
 
         <td>{{ item.site_number }}</td>
 
-        <td>{{ item.title_kh }}</td>
+        <td>{{ item.title_kh || "-" }}</td>
 
-        <td>{{ item.title_en }}</td>
+        <td>{{ getCategoryName(item.category_site_kh) }}</td>
+
+        <td>{{ item.province_kh || "-" }}</td>
+
+        <td class="text-nowrap">{{ formatRegisteredDate(item.registered_date) }}</td>
 
         <td class="text-center">
           <span
@@ -74,8 +199,15 @@
           </button>
         </td>
       </tr>
+      <tr v-if="filteredHistoricalSites.length === 0">
+        <td colspan="8" class="text-center text-muted py-4">
+          មិនមានទិន្នន័យត្រូវនឹងលក្ខខណ្ឌស្វែងរកទេ។
+        </td>
+      </tr>
     </tbody>
   </table>
+  </div>
+  </div>
 
   <!-- =========================
        MODAL
@@ -90,14 +222,14 @@
     aria-labelledby="hsLabel"
     aria-hidden="true"
   >
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-dialog-centered hs-modal-wide">
       <div class="modal-content">
 
         <!-- HEADER -->
         <div class="modal-header">
           <h1 class="modal-title fs-5" id="hsLabel">
             {{ isEditing ? "កែប្រែ" : "បង្កើត" }}
-            ស្ថានីយប្រវត្តិសាស្ត្រ
+            ទិន្នន័យ
           </h1>
 
           <button
@@ -111,55 +243,6 @@
 
         <!-- BODY -->
         <div class="modal-body">
-
-          <!-- =========================
-               IMAGES
-          ========================== -->
-
-          <h5 class="mb-3">រូបភាព</h5>
-
-          <div class="row">
-
-            <div
-              class="col-md-4 mb-3"
-              v-for="(item, index) in images"
-              :key="index"
-            >
-              <img
-                v-if="item.preview"
-                :src="item.preview"
-                class="rounded img-fluid mb-2"
-                alt="Preview"
-              />
-
-              <div class="input-group mb-2">
-                <input
-                  type="file"
-                  accept="image/*"
-                  @change="handleFileUpload($event, index)"
-                  class="form-control"
-                />
-              </div>
-
-              <button
-                type="button"
-                @click="removeImage(index)"
-                class="btn btn-danger btn-sm"
-                :disabled="images.length === 1"
-              >
-                លុបរូប
-              </button>
-            </div>
-
-          </div>
-
-          <button
-            type="button"
-            @click="addMoreImage"
-            class="btn btn-primary mb-4"
-          >
-            + បន្ថែមរូបភាព
-          </button>
 
 
           <!-- =========================
@@ -183,19 +266,33 @@
               />
             </div>
 
-            <!-- IK Number -->
+            <!-- Original Access identifiers (preserve source values) -->
+
+            <!-- Khmer Title -->
             <div class="col-md-4 mb-3">
               <label class="form-label">
-                IK Number
+                ឈ្មោះ (Khmer) *
               </label>
 
               <input
                 type="text"
-                v-model="ik_number"
+                v-model="title_kh"
                 class="form-control"
               />
             </div>
 
+            <!-- English Title -->
+            <div class="col-md-4 mb-3">
+              <label class="form-label">
+                ឈ្មោះ (English) *
+              </label>
+
+              <input
+                type="text"
+                v-model="title_en"
+                class="form-control"
+              />
+            </div>
             <!-- Registered Date -->
             <div class="col-md-4 mb-3">
               <label class="form-label">
@@ -209,35 +306,20 @@
               />
             </div>
 
-            <!-- Khmer Title -->
-            <div class="col-md-6 mb-3">
+                    <!-- IK Number -->
+            <div class="col-md-8 mb-3">
               <label class="form-label">
-                ឈ្មោះ (Khmer) *
+                លេខយោងចាស់
               </label>
 
               <input
                 type="text"
-                v-model="title_kh"
+                v-model="ik_number"
                 class="form-control"
               />
             </div>
-
-            <!-- English Title -->
-            <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ឈ្មោះ (English) *
-              </label>
-
-              <input
-                type="text"
-                v-model="title_en"
-                class="form-control"
-              />
-            </div>
-
+          
           </div>
-
-
           <!-- =========================
                SITE CLASSIFICATION
           ========================== -->
@@ -248,199 +330,79 @@
 
           <div class="row">
 
+            
             <!-- Category -->
             <div class="col-md-6 mb-3">
-
               <label class="form-label">
-                ប្រភេទស្ថានីយ
+                ប្រភេទបុរាណស្ថាន
               </label>
 
               <select
                 v-model="category_site_kh"
                 class="form-control"
+                @change="onCategoryChange"
               >
                 <option value="">
                   មិនទាន់កំណត់
                 </option>
 
-                <option value="temple">
-                  ប្រាសាទបុរាណ
+                <!-- Preserve legacy unknown value when editing old records -->
+                <option
+                  v-if="category_site_kh === 'Unknown_cat_site'"
+                  value="Unknown_cat_site"
+                >
+                  មិនទាន់កំណត់ (ទិន្នន័យចាស់)
                 </option>
 
-                <option value="cat_hill">
-                  ទួលបុរាណ
-                </option>
-
-                <option value="cat_irrigation_system">
-                  ប្រព័ន្ធធារាសាស្ត្របុរាណ
-                </option>
-
-                <option value="cat_Transportation">
-                  គមនាគមន៍បុរាណ
-                </option>
-
-                <option value="cat_industrial_station">
-                  ស្ថានីយឧស្សាហកម្មបុរាណ
-                </option>
-
-                <option value="cat_muol_village">
-                  ភូមិមូលបុរាណ
-                </option>
-
-                <option value="cat_mining_site">
-                  ការដ្ឋានយករ៉ែបុរាណ
-                </option>
-
-                <option value="cat_ancient_perung">
-                  ពើងបុរាណ
-                </option>
-
-                <option value="cat_ancient_cave">
-                  ល្អាងឬរូងភ្នំបុរាណ
-                </option>
-
-                <option value="cat_underwater_heritage">
-                  បេតិកភណ្ឌក្រោមទឹក
-                </option>
-
-                <option value="Unknown_cat_site">
-                  មិនទាន់កំណត់
+                <option
+                  v-for="item in reference_categories"
+                  :key="item._id"
+                  :value="item.code"
+                >
+                  {{ item.name_kh }}
                 </option>
               </select>
-
             </div>
 
-
+            
             <!-- Type -->
             <div class="col-md-6 mb-3">
-
               <label class="form-label">
-                ស្ថានីយ
+                Classified បុរាណស្ថាន
               </label>
 
               <select
                 v-model="type_of_site_kh"
                 class="form-control"
+                :disabled="!category_site_kh || category_site_kh === 'Unknown_cat_site'"
               >
-
                 <option value="">
                   មិនទាន់កំណត់
                 </option>
 
-                <option value="type_1_1">
-                  ប្រាសាទមានរូបរាង
+                <!-- Preserve legacy unknown value when editing old records -->
+                <option
+                  v-if="type_of_site_kh === 'Unknown_type_site'"
+                  value="Unknown_type_site"
+                >
+                  មិនទាន់កំណត់ (ទិន្នន័យចាស់)
                 </option>
 
-                <option value="type_1_2">
-                  ប្រាសាទបាក់បែក ឬគ្រឹះប្រាសាទ
+                <option
+                  v-for="item in reference_types.filter(
+                    type => type.parent_code === category_site_kh
+                  )"
+                  :key="item._id"
+                  :value="item.code"
+                >
+                  {{ item.name_kh }}
                 </option>
-
-                <option value="type_2_1">
-                  ទួលកប់សព
-                </option>
-
-                <option value="type_2_2">
-                  ទួលអ្នកតា (ទីសក្ការបូជា)
-                </option>
-
-                <option value="type_2_3">
-                  ទួលមនុស្សរស់នៅ
-                  (មានសំណល់របស់ប្រើប្រាស់របស់មនុស្សសម័យបុរាណ)
-                </option>
-
-                <option value="type_2_4">
-                  ទួលមានសំណង់បុរាណពីលើ
-                  (ផ្ទះ វត្ត ព្រះវិហារ កុដិ ចេតិយ...)
-                </option>
-
-                <option value="type_3_1">
-                  ព្រែកជីកបុរាណ
-                </option>
-
-                <option value="type_3_2">
-                  បារាយណ៍
-                </option>
-
-                <option value="type_3_3">
-                  ស្រះបុរាណ
-                </option>
-
-                <option value="type_3_4">
-                  ត្រពាំងបុរាណ
-                </option>
-
-                <option value="type_4_1">
-                  ផ្លូវបុរាណ
-                </option>
-
-                <option value="type_4_2">
-                  ស្ពានបុរាណ
-                </option>
-
-                <option value="type_5_1">
-                  ឡដុតកុលាលភាជន៍
-                </option>
-
-                <option value="type_5_2">
-                  ឡស្លលោហៈ
-                </option>
-
-                <option value="type_6">
-                  ភូមិមូលបុរាណ
-                </option>
-
-                <option value="type_7_1">
-                  ថ្មភក់
-                </option>
-
-                <option value="type_7_2">
-                  ថ្មបាយក្រៀម
-                </option>
-
-                <option value="type_7_3">
-                  លោហៈ
-                </option>
-
-                <option value="type_8_1">
-                  ពើងមានគំនូរបុរេប្រវត្តិសាស្រ្ត
-                </option>
-
-                <option value="type_8_2">
-                  ពើងផ្ទាំងថ្មមានចម្លាក់
-                </option>
-
-                <option value="type_8_3">
-                  ពើងកប់សព
-                </option>
-
-                <option value="type_8_4">
-                  ពើងទីសក្ការៈបូជា
-                </option>
-
-                <option value="type_9_1">
-                  ល្អាងជាទីជម្រករបស់មនុស្ស
-                </option>
-
-                <option value="type_9_2">
-                  ល្អាងជាកន្លែងកប់សព
-                </option>
-
-                <option value="type_9_3">
-                  ល្អាងជាទីសក្ការៈបូជា
-                </option>
-
-                <option value="type_10">
-                  បេតិកភណ្ឌក្រោមទឹក
-                </option>
-
-                <option value="Unknown_type_site">
-                  មិនទាន់កំណត់
-                </option>
-
               </select>
-
             </div>
-
+            <div class="col-md-12 mb-3">
+              <label class="form-label">Site Remark / សម្គាល់បុរាណស្ថាន</label>
+              <textarea v-model="Site_Remark" class="form-control" rows="2"></textarea>
+            </div>
           </div>
 
 
@@ -449,11 +411,58 @@
           ========================== -->
 
           <h5 class="mt-3 mb-3">
-            ទីតាំង
+            ទីតាំងបុរាណស្ថាន
           </h5>
 
           <div class="row">
 
+            <!-- Province -->
+            <div class="col-md-6 mb-3">
+              <label class="form-label">
+                រាជធានី/ខេត្ត
+              </label>
+
+              <select
+                v-model="province"
+                @change="onProvinceChange"
+                class="form-select"
+                required
+              >
+                <option value="">ជ្រើសរើសរាជធានី/ខេត្ត</option>
+                <option
+                  v-for="item in provinceOptions"
+                  :key="item._id || item.code"
+                  :value="item.code"
+                >
+                  {{ item.name_km }} ({{ item.name_en }})
+                </option>
+              </select>
+            </div>         
+            
+            <!-- District -->
+            <div class="col-md-6 mb-3">
+              <label class="form-label">
+                ស្រុក/ខណ្ឌ
+              </label>
+
+              <input
+                type="text"
+                v-model="district_kh"
+                class="form-control"
+              />
+            </div>
+            <!-- Commune -->
+            <div class="col-md-6 mb-3">
+              <label class="form-label">
+                ឃុំ/សង្កាត់
+              </label>
+
+              <input
+                type="text"
+                v-model="commune_kh"
+                class="form-control"
+              />
+            </div>
             <!-- Village -->
             <div class="col-md-6 mb-3">
               <label class="form-label">
@@ -467,47 +476,31 @@
               />
             </div>
 
-            <!-- Commune -->
-            <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ឃុំ/សង្កាត់
-              </label>
-
-              <input
-                type="text"
-                v-model="commune_kh"
-                class="form-control"
-              />
-            </div>
-
-            <!-- District -->
-            <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ស្រុក/ខណ្ឌ
-              </label>
-
-              <input
-                type="text"
-                v-model="district_kh"
-                class="form-control"
-              />
-            </div>
-
-            <!-- Province -->
-            <div class="col-md-6 mb-3">
-              <label class="form-label">
-                ខេត្ត/រាជធានី
-              </label>
-
-              <input
-                type="text"
-                v-model="province_kh"
-                class="form-control"
-              />
-            </div>
-
           </div>
 
+
+          <!-- =========================
+               RELIGION AND SITE MATERIAL
+          ========================== -->
+          <h5 class="mt-3 mb-3">សាសនា និងវត្ថុធាតុ</h5>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Religion / សាសនា</label>
+              <input type="text" v-model="Religion" class="form-control" />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Site Medium / វត្ថុធាតុ</label>
+              <input type="text" v-model="site_medium" class="form-control" />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Religion Description</label>
+              <textarea v-model="Religion_Description" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Site Medium Description</label>
+              <textarea v-model="site_medium_Description" class="form-control" rows="3"></textarea>
+            </div>
+          </div>
 
           <!-- =========================
                COORDINATES
@@ -572,7 +565,7 @@
           ========================== -->
 
           <h5 class="mt-3 mb-3">
-            ព័ត៌មានប្រវត្តិសាស្ត្រ
+            ប្រវត្តិបុរាណស្ថាន
           </h5>
 
           <div class="row">
@@ -584,12 +577,24 @@
                 កាលបរិច្ឆេទ/សម័យ
               </label>
 
-              <input
-                type="text"
-                v-model="period"
-                class="form-control"
-                placeholder="ឧ. សម័យអង្គរ"
-              />
+              <select v-model="period" class="form-control">
+                <option value="">សូមជ្រើសរើសសម័យ</option>
+
+                <option
+                  v-if="period && !reference_periods.some(item => item.code === period)"
+                  :value="period"
+                >
+                  {{ period }} (ទិន្នន័យចាស់)
+                </option>
+
+                <option
+                  v-for="item in reference_periods"
+                  :key="item._id"
+                  :value="item.code"
+                >
+                  {{ item.name_kh }}
+                </option>
+              </select>
 
             </div>
 
@@ -600,28 +605,30 @@
                 រចនាបថ
               </label>
 
-              <input
-                type="text"
-                v-model="style"
-                class="form-control"
-              />
+              <select v-model="style" class="form-control">
+                <option value="">សូមជ្រើសរើសរចនាបថ</option>
+
+                <option
+                  v-if="style && !reference_styles.some(item => item.code === style)"
+                  :value="style"
+                >
+                  {{ style }} (ទិន្នន័យចាស់)
+                </option>
+
+                <option
+                  v-for="item in reference_styles"
+                  :key="item._id"
+                  :value="item.code"
+                >
+                  {{ item.name_kh }}
+                </option>
+              </select>
 
             </div>
+
+            <!-- Original Access period/style reference fields -->
 
             <!-- Property Code -->
-            <div class="col-md-6 mb-3">
-
-              <label class="form-label">
-                លេខកូដបេតិកភណ្ឌ
-              </label>
-
-              <input
-                type="text"
-                v-model="code_property"
-                class="form-control"
-              />
-
-            </div>
 
             <!-- Inscription Number -->
             <div class="col-md-6 mb-3">
@@ -637,7 +644,15 @@
               />
 
             </div>
-
+            <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">ព័ត៌មានទូទៅអំពីវត្ថុបុរាណនៅបុរាណស្ថាន</label>
+              <textarea v-model="Artifact_Description" class="form-control" rows="4"></textarea>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">ពិពណ៌នាបន្ថែមអំពីសម័យកាល និងរចនាបថ</label>
+              <textarea v-model="Period_Style_Description" class="form-control" rows="4"></textarea>
+            </div>
             <!-- Reference -->
             <div class="col-md-12 mb-3">
 
@@ -652,9 +667,34 @@
               />
 
             </div>
-
+            <div class="col-md-12 mb-3">
+              <label class="form-label">Name of Team Work / ឈ្មោះក្រុមការងារ</label>
+              <input type="text" v-model="Name_of_Team_work" class="form-control" />
+            </div>
           </div>
+           
+        </div>
 
+
+          <h5 class="mt-3 mb-3">ការចុះពិនិត្យ និងឯកសារគាំទ្រ</h5>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Check Date / កាលបរិច្ឆេទចុះពិនិត្យ</label>
+              <input type="date" v-model="Check_Date" class="form-control" />
+            </div>
+            <div class="col-md-3 mb-3">
+              <label class="form-label d-block">Measurement / មានឯកសារវាស់វែង</label>
+              <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" v-model="Measurement" />
+              </div>
+            </div>
+            <div class="col-md-3 mb-3">
+              <label class="form-label d-block">Certificate / មានវិញ្ញាបនបត្រ</label>
+              <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" v-model="Certificate" />
+              </div>
+            </div>
+          </div>
 
           <!-- =========================
                DESCRIPTION
@@ -696,7 +736,6 @@
 
           </div>
 
-
           <!-- =========================
                ENABLE
           ========================== -->
@@ -724,6 +763,33 @@
             </div>
 
           </div>
+
+          <!-- =========================
+               PHOTOGRAPHS (kept at bottom)
+          ========================== -->
+          <hr class="my-4" />
+          <h5 class="mb-3">រូបភាព និងឯកសារភ្ជាប់</h5>
+          <div class="row">
+            <div class="col-6 col-md-3 col-xl-2 mb-3" v-for="(item, index) in images" :key="index">
+              <button
+                v-if="item.preview"
+                type="button"
+                class="site-image-open p-0 border-0 bg-transparent w-100 mb-2"
+                @click="openImageViewer(item.preview)"
+                title="View full-size photo"
+                aria-label="View full-size photo"
+              >
+                <img :src="item.preview" class="site-image-preview rounded" alt="Site photo" />
+              </button>
+              <div v-else class="site-image-placeholder mb-2">
+                <i class="fa-regular fa-image"></i>
+                <small>មិនទាន់មានរូបភាព</small>
+              </div>
+              <input type="file" accept="image/*" @change="handleFileUpload($event, index)" class="form-control form-control-sm mb-2" />
+              <button type="button" @click="removeImage(index)" class="btn btn-outline-danger btn-sm w-100">លុបរូប</button>
+            </div>
+          </div>
+          <button type="button" @click="addMoreImage" class="btn btn-outline-primary btn-sm">+ បន្ថែមរូបភាព</button>
 
         </div>
 
@@ -754,12 +820,36 @@
       </div>
     </div>
   </div>
+
+  <!-- FULL-SIZE PHOTO VIEWER -->
+  <div
+    v-if="imageViewerSrc"
+    class="site-image-viewer"
+    @click.self="closeImageViewer"
+    @keydown.esc="closeImageViewer"
+    tabindex="0"
+  >
+    <button
+      type="button"
+      class="site-image-viewer-close"
+      @click="closeImageViewer"
+      aria-label="Close photo viewer"
+      title="Close"
+    >
+      &times;
+    </button>
+    <img :src="imageViewerSrc" class="site-image-viewer-img" alt="Full-size site photo" />
+  </div>
+  </div>
 </template>
 
 
 <script>
 import { HistoricalSiteService } from "@/services/historical_site.service";
+import apiClient from "@/services/apiClient";
+import * as XLSX from "xlsx";
 import environment from "../../environments/environment";
+import { ReferenceDataService } from "@/services/reference_data.service";
 
 export default {
   watch: {
@@ -775,6 +865,21 @@ export default {
       // =========================
 
       historical_site_data: [],
+      showAdvancedSearch: true,
+      searchFilters: {
+        keyword: "",
+        province: "",
+        category: "",
+        type: "",
+        period: "",
+        style: "",
+        status: "",
+      },
+      reference_categories: [],
+      reference_types: [],
+      reference_periods: [],
+      reference_styles: [],
+      provinceOptions: [],
 
       current_lang: this.$i18n.locale,
 
@@ -792,6 +897,19 @@ export default {
       ik_number: "",
       registered_date: "",
 
+      // Original Access identification and location fields
+      Site_Remark: "",
+      Religion: "",
+      Religion_Description: "",
+      site_medium: "",
+      site_medium_Description: "",
+      Artifact_Description: "",
+      Period_Style_Description: "",
+      Name_of_Team_work: "",
+      Check_Date: "",
+      Measurement: false,
+      Certificate: false,
+
       // Classification
       category_site_kh: "",
       type_of_site_kh: "",
@@ -800,6 +918,7 @@ export default {
       village_kh: "",
       commune_kh: "",
       district_kh: "",
+      province: "",
       province_kh: "",
 
       // Coordinates
@@ -810,7 +929,6 @@ export default {
       // Historical information
       period: "",
       style: "",
-      code_property: "",
       inscription_number: "",
       refernce: "",
 
@@ -827,14 +945,291 @@ export default {
           preview: null,
         },
       ],
+      imageViewerSrc: null,
     };
   },
 
-  methods: {
+  computed: {
+    availableProvinces() {
+      const provinces = this.historical_site_data
+        .map(item => (item.province_kh || "").trim())
+        .filter(Boolean);
+      return [...new Set(provinces)].sort((a, b) => a.localeCompare(b, "km"));
+    },
 
+    filteredHistoricalSites() {
+      const filters = this.searchFilters;
+      const keyword = (filters.keyword || "").toLocaleLowerCase().trim();
+
+      return this.historical_site_data.filter(item => {
+        const searchableValues = [
+          item.site_number,
+          item.ik_number,
+          item.title_kh,
+          item.title_en,
+          item.village_kh,
+          item.commune_kh,
+          item.district_kh,
+          item.province_kh,
+          item.inscription_number,
+          item.Site_Remark,
+          item.Religion,
+          item.period,
+          item.style,
+        ];
+
+        const matchesKeyword = !keyword || searchableValues.some(value =>
+          String(value ?? "").toLocaleLowerCase().includes(keyword)
+        );
+
+        const matchesProvince =
+          !filters.province || (item.province_kh || "").trim() === filters.province;
+
+        const itemCategory = this.normalizeLegacyCategoryCode(item.category_site_kh);
+        const matchesCategory =
+          !filters.category || itemCategory === filters.category;
+
+        const itemType = this.normalizeLegacyTypeCode(item.type_of_site_kh);
+        const matchesType =
+          !filters.type || itemType === filters.type;
+
+        const matchesPeriod =
+          !filters.period || item.period === filters.period;
+
+        const matchesStyle =
+          !filters.style || item.style === filters.style;
+
+        const matchesStatus =
+          !filters.status ||
+          (filters.status === "enabled" && item.is_enable === true) ||
+          (filters.status === "disabled" && item.is_enable === false);
+
+        return (
+          matchesKeyword &&
+          matchesProvince &&
+          matchesCategory &&
+          matchesType &&
+          matchesPeriod &&
+          matchesStyle &&
+          matchesStatus
+        );
+      });
+    },
+  },
+
+  methods: {
+    clearSearchFilters() {
+      this.searchFilters = {
+        keyword: "",
+        province: "",
+        category: "",
+        type: "",
+        period: "",
+        style: "",
+        status: "",
+      };
+    },
+
+    // Export only the records currently displayed after applying search filters.
+    exportFilteredToExcel() {
+      const rows = this.filteredHistoricalSites.map((item, index) => ({
+        "ល.រ": index + 1,
+        "លេខចុះបញ្ជី": item.site_number || "",
+        "ឈ្មោះ (Khmer)": item.title_kh || "",
+        "ប្រភេទស្ថានីយ": this.getCategoryName(item.category_site_kh),
+        "ខេត្ត/រាជធានី": item.province_kh || "",
+        "កាលបរិច្ឆេទចុះបញ្ជី": this.formatRegisteredDate(item.registered_date) === "-"
+          ? ""
+          : this.formatRegisteredDate(item.registered_date),
+        "ស្ថានភាព": item.is_enable ? "បើកដំណើរការ" : "បិទដំណើរការ",
+      }));
+
+      if (!rows.length) {
+        this.$toast?.warning?.("មិនមានទិន្នន័យសម្រាប់ Export ទេ។");
+        return;
+      }
+
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      worksheet["!cols"] = [
+        { wch: 8 },
+        { wch: 20 },
+        { wch: 35 },
+        { wch: 25 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 18 },
+      ];
+      worksheet["!autofilter"] = {
+        ref: XLSX.utils.encode_range(XLSX.utils.decode_range(worksheet["!ref"])),
+      };
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Historical Sites");
+
+      const now = new Date();
+      const dateStamp = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0"),
+      ].join("-");
+
+      XLSX.writeFile(workbook, `Historical_Sites_${dateStamp}.xlsx`);
+    },
+
+    // Display the Khmer category name instead of its stored reference code.
+    getCategoryName(value) {
+      if (!value) return "-";
+
+      const normalizedCode = this.normalizeLegacyCategoryCode(value);
+      const category = this.reference_categories.find(
+        item => item.code === normalizedCode
+      );
+
+      return category?.name_kh || value;
+    },
+
+    // Format the registered date for the table without changing the stored value.
+    formatRegisteredDate(value) {
+      if (!value) return "-";
+
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+
+      return date.toLocaleDateString("en-GB");
+    },
+
+    normalizeLegacyCategoryCode(value) {
+      const legacyMap = {
+        temple: "1",
+        cat_hill: "2",
+        cat_irrigation_system: "3",
+        cat_Transportation: "4",
+        cat_industrial_station: "5",
+        cat_muol_village: "6",
+        cat_mining_site: "7",
+        cat_ancient_perung: "8",
+        cat_ancient_cave: "9",
+        cat_underwater_heritage: "10",
+      };
+
+      return legacyMap[value] || value || "";
+    },
+
+    normalizeLegacyTypeCode(value) {
+      const legacyMap = {
+        type_1_1: "1.1",
+        type_1_2: "1.2",
+        type_2_1: "2.1",
+        type_2_2: "2.2",
+        type_2_3: "2.3",
+        type_2_4: "2.4",
+        type_3_1: "3.1",
+        type_3_2: "3.2",
+        type_3_3: "3.3",
+        type_3_4: "3.4",
+        type_4_1: "4.1",
+        type_4_2: "4.2",
+        type_5_1: "5.1",
+        type_5_2: "5.2",
+        type_6: "6",
+        type_7_1: "7.1",
+        type_7_2: "7.2",
+        type_7_3: "7.3",
+        type_8_1: "8.1",
+        type_8_2: "8.2",
+        type_8_3: "8.3",
+        type_8_4: "8.4",
+        type_9_1: "9.1",
+        type_9_2: "9.2",
+        type_9_3: "9.3",
+        type_10: "10",
+      };
+
+      return legacyMap[value] || value || "";
+    },
+
+    onCategoryChange() {
+      const selectedType = this.reference_types.find(
+        item => item.code === this.type_of_site_kh
+      );
+
+      if (
+        selectedType &&
+        selectedType.parent_code !== this.category_site_kh
+      ) {
+        this.type_of_site_kh = "";
+      }
+    },
+
+    async LoadProvinces() {
+      try {
+        const response = await apiClient.get("/provinces");
+        this.provinceOptions = Array.isArray(response.data)
+          ? response.data
+          : [];
+
+        console.log("Official provinces loaded:", this.provinceOptions.length);
+      } catch (error) {
+        console.error("Failed to load provinces:", error);
+        this.$toast.error(
+          error.response?.data?.message ||
+          "Unable to load province reference data."
+        );
+      }
+    },
+
+    onProvinceChange() {
+      const selectedProvince = this.provinceOptions.find(
+        item => item.code === this.province
+      );
+
+      this.province_kh = selectedProvince
+        ? selectedProvince.name_km
+        : "";
+    },
+
+    async LoadReferenceData() {
+      try {
+        const [
+          categories,
+          types,
+          periods,
+          styles,
+        ] = await Promise.all([
+          ReferenceDataService.GetByGroup("Category_of_site"),
+          ReferenceDataService.GetByGroup("Type_of_site"),
+          ReferenceDataService.GetByGroup("Period"),
+          ReferenceDataService.GetByGroup("Style"),
+        ]);
+
+        this.reference_categories = categories;
+        this.reference_types = types;
+        this.reference_periods = periods;
+        this.reference_styles = styles;
+
+        console.log("Reference Data loaded:", {
+          categories: this.reference_categories.length,
+          types: this.reference_types.length,
+          periods: this.reference_periods.length,
+          styles: this.reference_styles.length,
+        });
+
+      } catch (error) {
+        console.error("Failed to load Reference Data:", error);
+        this.$toast.error("Unable to load reference data.");
+      }
+    },
     // =========================
     // ADD IMAGE
     // =========================
+
+    openImageViewer(src) {
+      if (src) this.imageViewerSrc = src;
+    },
+
+    closeImageViewer() {
+      this.imageViewerSrc = null;
+    },
 
     addMoreImage() {
       this.images.push({
@@ -849,17 +1244,23 @@ export default {
     // =========================
 
     getCoverImage(item) {
-      if (!item.img || item.img.length === 0) {
+      const photos = (item.media || []).filter(
+        (media) => media.media_type === "photo"
+      );
+
+      if (photos.length === 0) {
         return null;
       }
 
-      const cover = item.img.find(
-        (img) => img.is_cover
-      );
+      const cover = photos.find((media) => media.is_cover);
 
-      return cover
-        ? cover.path
-        : item.img[0].path;
+      const selectedPhoto = cover || photos[0];
+
+      return (
+        environment.API_BASE_URL +
+        "/uploads/" +
+        selectedPhoto.path
+      );
     },
 
 
@@ -867,7 +1268,36 @@ export default {
     // REMOVE IMAGE
     // =========================
 
-    removeImage(index) {
+    async removeImage(index) {
+      const image = this.images[index];
+
+      // Delete existing image from backend
+      if (image.mediaId) {
+        const confirmed = window.confirm(
+          "Are you sure you want to delete this image permanently?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+          await HistoricalSiteService.DeletImageById(
+            this.historicalSiteId,
+            image.mediaId
+          );
+
+          this.$toast.success("Image deleted successfully!");
+        } catch (error) {
+          console.error("Image deletion failed:", error);
+
+          this.$toast.error(
+            error.response?.data?.message || "Failed to delete image."
+          );
+
+          return;
+        }
+      }
+
+      // Remove from frontend
       this.images.splice(index, 1);
 
       if (this.images.length === 0) {
@@ -911,6 +1341,7 @@ export default {
       this.village_kh = "";
       this.commune_kh = "";
       this.district_kh = "";
+      this.province = "";
       this.province_kh = "";
 
       this.coordinate_system = "";
@@ -919,11 +1350,22 @@ export default {
 
       this.period = "";
       this.style = "";
-      this.code_property = "";
       this.inscription_number = "";
       this.refernce = "";
 
       this.registered_date = "";
+
+      this.Site_Remark = "";
+      this.Religion = "";
+      this.Religion_Description = "";
+      this.site_medium = "";
+      this.site_medium_Description = "";
+      this.Artifact_Description = "";
+      this.Period_Style_Description = "";
+      this.Name_of_Team_work = "";
+      this.Check_Date = "";
+      this.Measurement = false;
+      this.Certificate = false;
 
       this.desc_kh = "";
       this.desc_en = "";
@@ -939,16 +1381,30 @@ export default {
     // =========================
 
     handleFileUpload(event, index) {
-
       const file = event.target.files[0];
 
-      if (file) {
+      if (!file) return;
 
-        this.images[index].file = file;
+      const currentImage = this.images[index];
 
-        this.images[index].preview =
-          URL.createObjectURL(file);
+      // Keep existing server image unchanged.
+      // Add the newly selected file as a separate image.
+      if (currentImage.mediaId) {
+        this.images.push({
+          file,
+          preview: URL.createObjectURL(file),
+          mediaId: null,
+          isExisting: false,
+        });
+
+        event.target.value = "";
+        return;
       }
+
+      // Update a new, not-yet-uploaded image slot.
+      currentImage.file = file;
+      currentImage.preview = URL.createObjectURL(file);
+      currentImage.isExisting = false;
     },
 
 
@@ -980,16 +1436,25 @@ export default {
       return {
 
         site_number: this.site_number,
-
         ik_number: this.ik_number,
+        // Preserve original Access fields alongside standardized fields
+        Site_Remark: this.Site_Remark,
+        Religion: this.Religion,
+        Religion_Description: this.Religion_Description,
+        site_medium: this.site_medium,
+        site_medium_Description: this.site_medium_Description,
+        Artifact_Description: this.Artifact_Description,
+        Period_Style_Description: this.Period_Style_Description,
+        Name_of_Team_work: this.Name_of_Team_work,
+        Check_Date: this.Check_Date || null,
+        Measurement: this.Measurement,
+        Certificate: this.Certificate,
 
         title_kh: this.title_kh,
-
         title_en: this.title_en,
 
         category_site_kh:
           this.category_site_kh,
-
         type_of_site_kh:
           this.type_of_site_kh,
 
@@ -1001,6 +1466,9 @@ export default {
 
         district_kh:
           this.district_kh,
+
+        province:
+          this.province,
 
         province_kh:
           this.province_kh,
@@ -1020,8 +1488,6 @@ export default {
         style:
           this.style,
 
-        code_property:
-          this.code_property,
 
         inscription_number:
           this.inscription_number,
@@ -1049,185 +1515,108 @@ export default {
     // =========================
 
     async submitForm() {
-
-      console.log(
-        "isEditing =",
-        this.isEditing
-      );
-
-      console.log(
-        "historicalSiteId =",
-        this.historicalSiteId
-      );
+      console.log("isEditing =", this.isEditing);
+      console.log("historicalSiteId =", this.historicalSiteId);
 
       const formData = new FormData();
 
       // Add new images only
       this.images.forEach((item) => {
-
         if (item.file) {
-
-          formData.append(
-            "images",
-            item.file
-          );
-
+          formData.append("files", item.file);
         }
-
       });
 
+      // DEBUG: Check selected images
+      console.log("Selected images:", this.images);
 
-      try {
-
-        const payload =
-          this.buildPayload();
-
-
-        // =========================
-        // UPDATE
-        // =========================
-
-        if (
-          this.isEditing &&
-          this.historicalSiteId
-        ) {
-
-          await HistoricalSiteService.Update({
-
-            id:
-              this.historicalSiteId,
-
-            ...payload,
-
-          });
-
-
-          // Upload new images
-          if (
-            this.images.some(
-              (img) => img.file
-            )
-          ) {
-
-            await HistoricalSiteService.UploadImage(
-
-              this.historicalSiteId,
-
-              formData
-
-            );
-
-          }
-
-
-          this.$toast.success(
-            "Updated successfully!"
-          );
-
-
-          document
-            .getElementById(
-              "btnCloseModal"
-            )
-            .click();
-
-
-          this.ClearModal();
-
-          await this.GetAll();
-
-        }
-
-
-        // =========================
-        // CREATE
-        // =========================
-
-        else {
-
-          const result =
-            await HistoricalSiteService.Create(
-              payload
-            );
-
-
-          const siteId =
-            result._id ||
-            result.site?._id;
-
-
-          if (!siteId) {
-
-            throw new Error(
-              "Created successfully but site ID was not returned."
-            );
-
-          }
-
-
-          // Upload images
-          if (
-            this.images.some(
-              (img) => img.file
-            )
-          ) {
-
-            await HistoricalSiteService.UploadImage(
-
-              siteId,
-
-              formData
-
-            );
-
-          }
-
-
-          this.$toast.success(
-            "Created successfully!"
-          );
-
-
-          document
-            .getElementById(
-              "btnCloseModal"
-            )
-            .click();
-
-
-          this.ClearModal();
-
-          await this.GetAll();
-
-        }
-
-
-      } catch (error) {
-
-        console.log(
-          "Status:",
-          error.response?.status
-        );
-
-        console.log(
-          "Data:",
-          error.response?.data
-        );
-
-        console.log(error);
-
-
-        this.$toast.error(
-
-          error.response?.data?.message ||
-
-          "Please check required fields."
-
-        );
-
+      for (const [key, value] of formData.entries()) {
+        console.log("FormData:", key, value);
       }
 
-    },
+  try {
+    if (!this.province) {
+      this.$toast.error("សូមជ្រើសរើសរាជធានី/ខេត្ត។");
+      return;
+    }
+
+    const payload = this.buildPayload();
+
+    console.log("CREATE PAYLOAD:", payload);
+
+    console.table({
+      site_number: payload.site_number,
+      title_kh: payload.title_kh,
+      title_en: payload.title_en,
+      desc_kh: payload.desc_kh,
+    });
+
+    // =========================
+    // UPDATE EXISTING SITE
+    // =========================
+    if (this.isEditing && this.historicalSiteId) {
+      await HistoricalSiteService.Update({
+        id: this.historicalSiteId,
+        ...payload,
+      });
+
+      // Upload new images
+      if (this.images.some((img) => img.file)) {
+        await HistoricalSiteService.UploadImage(
+          this.historicalSiteId,
+          formData
+        );
+      }
+
+      this.$toast.success("Updated successfully!");
+
+      document.getElementById("btnCloseModal").click();
+
+      this.ClearModal();
+      await this.GetAll();
+    }
+
+    // =========================
+    // CREATE NEW SITE
+    // =========================
+    else {
+      const result = await HistoricalSiteService.Create(payload);
+
+      const siteId = result._id || result.site?._id;
+
+      if (!siteId) {
+        throw new Error(
+          "Created successfully but site ID was not returned."
+        );
+      }
+
+      // Upload images
+      if (this.images.some((img) => img.file)) {
+        await HistoricalSiteService.UploadImage(
+          siteId,
+          formData
+        );
+      }
+
+      this.$toast.success("Created successfully!");
+
+      document.getElementById("btnCloseModal").click();
+
+      this.ClearModal();
+      await this.GetAll();
+    }
+  } catch (error) {
+    console.log("Status:", error.response?.status);
+    console.log("Data:", error.response?.data);
+    console.log("Error:", error);
+
+    this.$toast.error(
+      error.response?.data?.message ||
+      error.message ||
+      "Please check required fields."
+    );
+  }
+},
 
 
     // =========================
@@ -1282,7 +1671,6 @@ export default {
 
       this.ClearImage();
 
-
       const item =
         this.historical_site_data.find(
           (i) => i._id === id
@@ -1310,16 +1698,37 @@ export default {
       this.ik_number =
         item.ik_number || "";
 
+      this.Site_Remark = item.Site_Remark || "";
+      this.Religion = item.Religion || "";
+      this.Religion_Description = item.Religion_Description || "";
+      this.site_medium = item.site_medium || "";
+      this.site_medium_Description = item.site_medium_Description || "";
+      this.Artifact_Description = item.Artifact_Description || "";
+      this.Period_Style_Description = item.Period_Style_Description || "";
+      this.Name_of_Team_work = item.Name_of_Team_work || "";
+      this.Measurement = item.Measurement === true;
+      this.Certificate = item.Certificate === true;
+
+      if (item.Check_Date) {
+        this.Check_Date = new Date(item.Check_Date).toISOString().split("T")[0];
+      } else {
+        this.Check_Date = "";
+      }
+
 
       // =========================
       // CLASSIFICATION
       // =========================
 
       this.category_site_kh =
-        item.category_site_kh || "";
+        this.normalizeLegacyCategoryCode(
+          item.category_site_kh
+        );
 
       this.type_of_site_kh =
-        item.type_of_site_kh || "";
+        this.normalizeLegacyTypeCode(
+          item.type_of_site_kh
+        );
 
 
       // =========================
@@ -1335,8 +1744,31 @@ export default {
       this.district_kh =
         item.district_kh || "";
 
-      this.province_kh =
-        item.province_kh || "";
+      // Match legacy records to the official province reference by Khmer name.
+      const normalizeProvinceName = value =>
+        String(value || "")
+          .replace(/^(ខេត្ត|រាជធានី)\s*/, "")
+          .trim();
+
+      const savedProvinceName = normalizeProvinceName(item.province_kh);
+      const provinceByName = this.provinceOptions.find(
+        province =>
+          normalizeProvinceName(province.name_km) === savedProvinceName
+      );
+
+      const provinceByCode = this.provinceOptions.find(
+        province => province.code === item.province
+      );
+
+      const matchedProvince = provinceByName || provinceByCode;
+
+      this.province = matchedProvince
+        ? matchedProvince.code
+        : (item.province || "");
+
+      this.province_kh = matchedProvince
+        ? matchedProvince.name_km
+        : (item.province_kh || "");
 
 
       // =========================
@@ -1363,8 +1795,6 @@ export default {
       this.style =
         item.style || "";
 
-      this.code_property =
-        item.code_property || "";
 
       this.inscription_number =
         item.inscription_number || "";
@@ -1426,34 +1856,29 @@ export default {
       // IMAGES
       // =========================
 
-      if (
-        item.img &&
-        item.img.length > 0
-      ) {
+      const existingPhotos = (item.media || []).filter(
+        (media) => media.media_type === "photo"
+      );
 
-        this.images =
-          item.img.map((img) => ({
+      this.images = existingPhotos.map((media) => ({
+        file: null,
+        preview:
+          environment.API_BASE_URL +
+          "/uploads/" +
+          media.path,
+        mediaId: media._id,
+        isExisting: true,
+      }));
 
-            file: null,
-
-            preview:
-              environment.API_BASE_URL +
-              "/" +
-              img.path,
-
-          }));
-
-      } else {
-
+      if (this.images.length === 0) {
         this.images = [
-
           {
             file: null,
             preview: null,
+            mediaId: null,
+            isExisting: false,
           },
-
         ];
-
       }
 
     },
@@ -1466,9 +1891,11 @@ export default {
   // =========================
 
   async mounted() {
-
-    await this.GetAll();
-
+    await Promise.all([
+      this.LoadProvinces(),
+      this.LoadReferenceData(),
+      this.GetAll(),
+    ]);
   },
 
 };
@@ -1476,11 +1903,290 @@ export default {
 
 
 <style>
-table,
-tr,
-th,
-td {
-  vertical-align: middle;
+/* Responsive Historical Sites page */
+.hs-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(12px, 2vw, 28px);
+  margin: 0 auto;
+  box-sizing: border-box;
+  font-family: "Noto Sans Khmer", "Khmer OS Battambang", "Khmer OS Siemreap", sans-serif;
+  font-size: .88rem;
+  line-height: 1.5;
+}
+
+.hs-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.hs-page-title {
+  margin: 0;
+  font-size: clamp(1.2rem, 1.7vw, 1.55rem);
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.hs-page-subtitle {
+  margin: 4px 0 0;
+  color: #6c757d;
+  font-size: .82rem;
+}
+
+.hs-create-btn {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  font-size: .84rem;
+}
+
+.hs-search-card {
+  border: 1px solid #e5e7eb !important;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.hs-search-card .card-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: .88rem;
+}
+.hs-search-card .card-header > div { min-width: 0; }
+.hs-search-card .form-label {
+  font-weight: 600;
+  color: #495057;
+  font-size: .8rem;
+}
+.hs-search-card .form-control,
+.hs-search-card .form-select {
+  min-height: 38px;
+  font-family: inherit;
+  font-size: .82rem;
+}
+.hs-search-card .btn { font-size: .8rem; }
+
+.hs-table-wrap {
+  width: 100%;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.hs-table-wrap .table-responsive {
+  width: 100%;
+  margin: 0;
+}
+.hs-table {
+  min-width: 760px;
+  margin-bottom: 0;
+  font-family: inherit;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+.hs-table th,
+.hs-table td { vertical-align: middle; }
+.hs-table thead th {
+  white-space: nowrap;
+  background: #f8f9fa;
+  font-weight: 600;
+  font-size: .8rem;
+}
+.hs-table td:nth-child(3),
+.hs-table td:nth-child(4) {
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+.hs-table td:last-child { white-space: nowrap; }
+.hs-table .btn {
+  margin: 2px;
+  font-size: .78rem;
+}
+
+ /* Fluid modal: grows on desktop, uses the full screen on phones */
+.hs-modal-wide {
+  width: min(96vw, 1500px);
+  max-width: 1500px;
+  margin: 2vh auto;
+}
+#hsModal .modal-content {
+  height: min(94dvh, 1100px);
+  max-height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  font-family: "Noto Sans Khmer", "Khmer OS Battambang", "Khmer OS Siemreap", sans-serif;
+  font-size: .84rem;
+  line-height: 1.5;
+}
+#hsModal .modal-header,
+#hsModal .modal-footer { flex: 0 0 auto; }
+#hsModal .modal-title {
+  font-size: .98rem;
+  font-weight: 700;
+}
+#hsModal .modal-header .btn-close { font-size: .78rem; }
+#hsModal .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(14px, 2vw, 30px);
+  font-size: .84rem;
+}
+/* Compact form typography and controls */
+#hsModal .modal-body h5 {
+  font-size: .88rem;
+  font-weight: 700;
+  margin-top: 1rem !important;
+  margin-bottom: .55rem !important;
+  padding: 8px 11px;
+  border: 1px solid #e7edf3;
+  border-left: 3px solid #8aa8c4;
+  border-radius: 6px;
+  background: #f1f5f9;
+}
+/* Soft background behind each section's form fields */
+#hsModal .modal-body > h5 + .row {
+  margin-left: 0;
+  margin-right: 0;
+  margin-bottom: .75rem;
+  padding: 10px 8px 2px;
+  border: 1px solid #edf1f5;
+  border-radius: 8px;
+  background: #fafbfd;
+}
+#hsModal .form-label {
+  font-weight: 600;
+  font-size: .76rem;
+  line-height: 1.35;
+  margin-bottom: .25rem;
+}
+#hsModal .modal-body .row > [class*="col-"] {
+  margin-bottom: .45rem !important;
+}
+#hsModal .form-control,
+#hsModal .form-select {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: .78rem;
+  line-height: 1.35;
+  border-radius: 5px;
+}
+#hsModal textarea.form-control {
+  min-height: unset;
+  padding: 6px 8px;
+  font-size: .78rem;
+}
+#hsModal .form-check-label { font-size: .76rem; }
+#hsModal .form-check { margin-top: .25rem !important; }
+#hsModal .btn { font-size: .78rem; padding: 5px 10px; }
+#hsModal .modal-body hr { margin-top: 1rem !important; margin-bottom: .8rem !important; }
+
+.site-image-preview,
+.site-image-placeholder {
+  width: 100%;
+  height: 110px;
+  object-fit: contain;
+  background-color: #f5f5f5;
+  border: 1px solid #dee2e6;
+  padding: 4px;
+  border-radius: 6px;
+}
+.site-image-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #777;
+  font-size: .76rem;
+}
+.site-image-placeholder i { font-size: 24px; }
+.site-image-open { cursor: zoom-in; display: block; }
+.site-image-open:focus-visible { outline: 2px solid #0d6efd; outline-offset: 3px; }
+.site-image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px 24px;
+  background: rgba(0, 0, 0, .92);
+}
+.site-image-viewer-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.site-image-viewer-close {
+  position: absolute;
+  top: 12px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, .16);
+  font-size: 32px;
+  line-height: 1;
+  cursor: pointer;
+}
+.site-image-viewer-close:hover { background: rgba(255, 255, 255, .28); }
+
+@media (min-width: 1600px) {
+  .hs-page { max-width: 1900px; }
+}
+
+@media (max-width: 767.98px) {
+  .hs-page { padding: 12px; }
+  .hs-page-heading { align-items: stretch; }
+  .hs-create-btn { width: 100%; }
+  .hs-search-card .card-header {
+    align-items: flex-start !important;
+  }
+  .hs-search-card .card-header button { flex: 0 0 auto; }
+  .hs-search-card .card-body { padding: 12px; }
+  .hs-table { min-width: 900px; }
+
+  .hs-modal-wide {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+  }
+  #hsModal .modal-dialog { min-height: 100%; }
+  #hsModal .modal-content {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  #hsModal .modal-body { padding: 14px; }
+  #hsModal .modal-header,
+  #hsModal .modal-footer { padding: 12px 14px; }
+  .site-image-preview,
+  .site-image-placeholder { height: 90px; }
+}
+
+@media (max-width: 420px) {
+  .hs-page { padding: 8px; }
+  .hs-page-subtitle { font-size: .78rem; }
+  .hs-search-card .card-header { padding: 10px; }
+  .hs-search-card .card-header strong { font-size: .86rem; }
+  .hs-search-card .card-header small { display: block; margin: 3px 0 0 !important; }
 }
 </style>
-```
