@@ -161,16 +161,9 @@ export default {
     canAccessHistoricalSites() {
       if (!this.profile) return false;
 
-      if (this.profile.role === "administrator") return true;
-
-      const permissions = this.profile.permissions || [];
-
-      return [
-        "site.register",
-        "site.review",
-        "site.approve",
-        "site.manage",
-      ].some((permission) => permissions.includes(permission));
+      return ["administrator", "registrar"].includes(
+        this.profile.role
+      );
     },
   },
 
