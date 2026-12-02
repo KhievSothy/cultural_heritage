@@ -775,7 +775,7 @@
                 v-if="item.preview"
                 type="button"
                 class="site-image-open p-0 border-0 bg-transparent w-100 mb-2"
-                @click="openImageViewer(item.preview)"
+                @click="openImageViewer(item.preview, index)"
                 title="View full-size photo"
                 aria-label="View full-size photo"
               >
@@ -827,7 +827,10 @@
     class="site-image-viewer"
     @click.self="closeImageViewer"
     @keydown.esc="closeImageViewer"
+    @keydown.left.prevent="showPreviousImage"
+    @keydown.right.prevent="showNextImage"
     tabindex="0"
+    ref="imageViewer"
   >
     <button
       type="button"
@@ -838,7 +841,34 @@
     >
       &times;
     </button>
+
+    <button
+      type="button"
+      class="site-image-viewer-nav site-image-viewer-prev"
+      @click.stop="showPreviousImage"
+      :disabled="availableViewerImages.length < 2"
+      aria-label="Previous photo"
+      title="Previous photo (Left arrow)"
+    >
+      &#10094;
+    </button>
+
     <img :src="imageViewerSrc" class="site-image-viewer-img" alt="Full-size site photo" />
+
+    <button
+      type="button"
+      class="site-image-viewer-nav site-image-viewer-next"
+      @click.stop="showNextImage"
+      :disabled="availableViewerImages.length < 2"
+      aria-label="Next photo"
+      title="Next photo (Right arrow)"
+    >
+      &#10095;
+    </button>
+
+    <div class="site-image-viewer-counter">
+      {{ availableViewerImages.length ? imageViewerIndex + 1 : 0 }} / {{ availableViewerImages.length }}
+    </div>
   </div>
   </div>
 </template>
@@ -946,10 +976,15 @@ export default {
         },
       ],
       imageViewerSrc: null,
+      imageViewerIndex: -1,
     };
   },
 
   computed: {
+    availableViewerImages() {
+      return this.images.filter(item => item && item.preview);
+    },
+
     availableProvinces() {
       const provinces = this.historical_site_data
         .map(item => (item.province_kh || "").trim())
@@ -1224,11 +1259,51 @@ export default {
     // =========================
 
     openImageViewer(src) {
-      if (src) this.imageViewerSrc = src;
+      if (!src) return;
+      const photos = this.availableViewerImages;
+      this.imageViewerIndex = photos.findIndex(item => item.preview === src);
+      if (this.imageViewerIndex < 0) this.imageViewerIndex = 0;
+      this.imageViewerSrc = photos[this.imageViewerIndex]
+        ? photos[this.imageViewerIndex].preview
+        : src;
+      window.addEventListener("keydown", this.handleImageViewerKeydown);
+      this.$nextTick(() => {
+        if (this.$refs.imageViewer) this.$refs.imageViewer.focus();
+      });
+    },
+
+    handleImageViewerKeydown(event) {
+      if (!this.imageViewerSrc) return;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        this.showPreviousImage();
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        this.showNextImage();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        this.closeImageViewer();
+      }
+    },
+
+    showPreviousImage() {
+      const photos = this.availableViewerImages;
+      if (photos.length < 2) return;
+      this.imageViewerIndex = (this.imageViewerIndex - 1 + photos.length) % photos.length;
+      this.imageViewerSrc = photos[this.imageViewerIndex].preview;
+    },
+
+    showNextImage() {
+      const photos = this.availableViewerImages;
+      if (photos.length < 2) return;
+      this.imageViewerIndex = (this.imageViewerIndex + 1) % photos.length;
+      this.imageViewerSrc = photos[this.imageViewerIndex].preview;
     },
 
     closeImageViewer() {
       this.imageViewerSrc = null;
+      this.imageViewerIndex = -1;
+      window.removeEventListener("keydown", this.handleImageViewerKeydown);
     },
 
     addMoreImage() {
@@ -1890,6 +1965,10 @@ export default {
   // MOUNTED
   // =========================
 
+  beforeUnmount() {
+    window.removeEventListener("keydown", this.handleImageViewerKeydown);
+  },
+
   async mounted() {
     await Promise.all([
       this.LoadProvinces(),
@@ -2133,6 +2212,7 @@ export default {
 }
 .site-image-viewer-close {
   position: absolute;
+  z-index: 2003;
   top: 12px;
   right: 20px;
   width: 44px;
@@ -2146,6 +2226,40 @@ export default {
   cursor: pointer;
 }
 .site-image-viewer-close:hover { background: rgba(255, 255, 255, .28); }
+.site-image-viewer-nav {
+  position: absolute;
+  z-index: 2002;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 64px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: rgba(255, 255, 255, .16);
+  font-size: 28px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+.site-image-viewer-nav:hover:not(:disabled) { background: rgba(255, 255, 255, .30); }
+.site-image-viewer-nav:disabled { opacity: .35; cursor: not-allowed; }
+.site-image-viewer-prev { left: 20px; }
+.site-image-viewer-next { right: 20px; }
+.site-image-viewer-counter {
+  position: absolute;
+  z-index: 2002;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 20px;
+  color: #fff;
+  background: rgba(0, 0, 0, .55);
+  font-size: 14px;
+}
 
 @media (min-width: 1600px) {
   .hs-page { max-width: 1900px; }
